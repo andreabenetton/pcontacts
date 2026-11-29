@@ -116,13 +116,22 @@ and one of the device storage, are such a linked pair.
 
 The main screen has "Default account for new contacts". On Android 15 and
 later it opens Android's "Contacts storage" page; on older Android the
-button says so. That page offers "Device only" and the accounts of the
-types the maker of the system declared eligible, and no app can add itself
-to that list. Plain AOSP and CalyxOS declare none, so the Proton account
-cannot be chosen there (reported on CalyxOS,
-[issue #97](https://github.com/andreabenetton/pcontacts/issues/97)). The
-"Default account for new contacts" setting of the CalyxOS Contacts app
-opens the same page.
+button says so. The same setting inside Android's own Contacts app (AOSP,
+CalyxOS, GrapheneOS) opens that page too.
+
+The page offers "Device only" and the accounts the system counts as
+eligible. Since Android 16 QPR1 that is a list of account types fixed by
+the maker of the system, and no app can add itself to it:
+
+- **GrapheneOS** removed the list. Every account on the phone can be
+  chosen, the Proton account included.
+- **CalyxOS** lists Google and DAVx5 accounts only, so the Proton account
+  cannot be chosen there (reported in
+  [issue #97](https://github.com/andreabenetton/pcontacts/issues/97);
+  CalyxOS tracks the limit in its own
+  [issue 3464](https://gitlab.com/CalyxOS/calyxos/-/work_items/3464)).
+- **Plain AOSP** ships an empty list: the page offers "Device only" and
+  nothing else.
 
 Where the default cannot be set, the choice is made in the Contacts app
 each time you create a contact. Android's own Contacts app (AOSP, CalyxOS,
@@ -135,6 +144,39 @@ preselects the account chosen last time.
 A contact saved in the Proton account is pushed at the next sync. Apps
 that write contacts themselves, WhatsApp included, may still pick their
 own storage.
+
+### Setting the default from a computer, where the page does not offer it
+
+Android accepts the choice over adb even when the page does not list the
+account. A user confirmed it on CalyxOS 8.0.5.21 (Android 17): afterwards
+the "Contacts storage" page shows the Proton account as the default and
+new contacts are saved to it. pcontacts cannot do this for you: the
+permission it needs is reserved to the system's own Contacts app and to
+apps whose signing key the maker of the system listed. It is optional, and
+only worth trying if you are comfortable undoing it.
+
+1. See the current setting and note the number printed for
+   `key_default_account_state`: 1 means no default, 2 device storage, 3 an
+   account. That number is what step 4 puts back.
+
+   `adb shell content call --uri content://com.android.contacts --method queryDefaultAccountForNewContacts`
+2. Find the account name. It is the name printed next to
+   `type=io.pcontacts.account`.
+
+   `adb shell dumpsys account | grep io.pcontacts.account`
+3. Make the Proton account the default, with NAME replaced by the name from
+   step 2.
+
+   `adb shell content call --uri content://com.android.contacts --method setDefaultAccountForNewContacts --extra key_default_account_state:i:3 --extra account_name:s:NAME --extra account_type:s:io.pcontacts.account`
+4. To undo, put back the number from step 1 (shown here for 1; use `i:2`
+   if step 1 printed 2).
+
+   `adb shell content call --uri content://com.android.contacts --method setDefaultAccountForNewContacts --extra key_default_account_state:i:1`
+
+While it is set, an app that saves a contact without choosing an account
+puts it in the Proton account, so it is uploaded at the next sync, and
+newer apps may no longer be able to save to device or SIM storage. Signing
+out of pcontacts resets the default; repeat step 3 after signing back in.
 
 ## What does sign-out delete, and what does it keep?
 
