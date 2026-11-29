@@ -133,8 +133,12 @@ the maker of the system, and no app can add itself to it:
 - **Plain AOSP** ships an empty list: the page offers "Device only" and
   nothing else.
 
-Where the default cannot be set, the choice is made in the Contacts app
-each time you create a contact. Android's own Contacts app (AOSP, CalyxOS,
+On CalyxOS and plain AOSP the Proton account can still be made the default
+from a computer, with the adb steps
+[below](#calyxos-and-plain-aosp-setting-the-default-over-adb).
+
+Without them, the choice is made in the Contacts app each time you create
+a contact. Android's own Contacts app (AOSP, CalyxOS,
 GrapheneOS) has "Saving to" at the top of the new-contact screen. Samsung
 Contacts has a "Save contact to" list there, where the account appears as
 "PContacts" (pcontacts 2.2.1 and earlier were missing from that list).
@@ -145,12 +149,13 @@ A contact saved in the Proton account is pushed at the next sync. Apps
 that write contacts themselves, WhatsApp included, may still pick their
 own storage.
 
-### Setting the default from a computer, where the page does not offer it
+### CalyxOS and plain AOSP: setting the default over adb
 
 Android accepts the choice over adb even when the page does not list the
 account. A user confirmed it on CalyxOS 8.0.5.21 (Android 17): afterwards
 the "Contacts storage" page shows the Proton account as the default and
-new contacts are saved to it. pcontacts cannot do this for you: the
+new contacts are saved to it. Plain AOSP has the same code but nobody has
+reported trying it there yet. pcontacts cannot do this for you: the
 permission it needs is reserved to the system's own Contacts app and to
 apps whose signing key the maker of the system listed. It is optional, and
 only worth trying if you are comfortable undoing it.
