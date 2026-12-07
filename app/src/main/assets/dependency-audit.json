@@ -1,6 +1,6 @@
 {
     "schema": 2,
-    "generatedAt": "2026-12-23T18:22:30Z",
+    "generatedAt": "2026-12-23T19:07:41Z",
     "source": "osv.dev",
     "dependencies": [
         {
@@ -105,7 +105,7 @@
         {
             "group": "androidx.collection",
             "name": "collection",
-            "version": "1.5.0",
+            "version": "1.6.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -116,7 +116,7 @@
         {
             "group": "androidx.collection",
             "name": "collection-jvm",
-            "version": "1.5.0",
+            "version": "1.6.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -127,7 +127,7 @@
         {
             "group": "androidx.collection",
             "name": "collection-ktx",
-            "version": "1.5.0",
+            "version": "1.6.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -138,7 +138,7 @@
         {
             "group": "androidx.compose",
             "name": "compose-bom",
-            "version": "2026.05.01",
+            "version": "2026.12.00",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -149,7 +149,7 @@
         {
             "group": "androidx.compose.animation",
             "name": "animation",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -160,7 +160,7 @@
         {
             "group": "androidx.compose.animation",
             "name": "animation-android",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -171,7 +171,7 @@
         {
             "group": "androidx.compose.animation",
             "name": "animation-core",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -182,7 +182,7 @@
         {
             "group": "androidx.compose.animation",
             "name": "animation-core-android",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -193,7 +193,7 @@
         {
             "group": "androidx.compose.foundation",
             "name": "foundation",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -204,7 +204,7 @@
         {
             "group": "androidx.compose.foundation",
             "name": "foundation-android",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -215,7 +215,7 @@
         {
             "group": "androidx.compose.foundation",
             "name": "foundation-layout",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -226,7 +226,7 @@
         {
             "group": "androidx.compose.foundation",
             "name": "foundation-layout-android",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -259,7 +259,7 @@
         {
             "group": "androidx.compose.material",
             "name": "material-ripple",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -270,7 +270,7 @@
         {
             "group": "androidx.compose.material",
             "name": "material-ripple-android",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -281,7 +281,7 @@
         {
             "group": "androidx.compose.material3",
             "name": "material3",
-            "version": "1.4.0",
+            "version": "1.5.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -292,7 +292,29 @@
         {
             "group": "androidx.compose.material3",
             "name": "material3-android",
-            "version": "1.4.0",
+            "version": "1.5.0",
+            "licenses": [
+                "The Apache Software License, Version 2.0"
+            ],
+            "cves": [
+                
+            ]
+        },
+        {
+            "group": "androidx.compose.material3",
+            "name": "material3-ripple",
+            "version": "1.5.0",
+            "licenses": [
+                "The Apache Software License, Version 2.0"
+            ],
+            "cves": [
+                
+            ]
+        },
+        {
+            "group": "androidx.compose.material3",
+            "name": "material3-ripple-android",
+            "version": "1.5.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -303,7 +325,7 @@
         {
             "group": "androidx.compose.runtime",
             "name": "runtime",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -314,7 +336,7 @@
         {
             "group": "androidx.compose.runtime",
             "name": "runtime-android",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -325,7 +347,7 @@
         {
             "group": "androidx.compose.runtime",
             "name": "runtime-annotation",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -336,7 +358,7 @@
         {
             "group": "androidx.compose.runtime",
             "name": "runtime-annotation-android",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -347,7 +369,7 @@
         {
             "group": "androidx.compose.runtime",
             "name": "runtime-retain",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -358,7 +380,7 @@
         {
             "group": "androidx.compose.runtime",
             "name": "runtime-retain-android",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -369,7 +391,7 @@
         {
             "group": "androidx.compose.runtime",
             "name": "runtime-saveable",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -380,7 +402,7 @@
         {
             "group": "androidx.compose.runtime",
             "name": "runtime-saveable-android",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -391,7 +413,7 @@
         {
             "group": "androidx.compose.ui",
             "name": "ui",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -402,7 +424,7 @@
         {
             "group": "androidx.compose.ui",
             "name": "ui-android",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -413,7 +435,7 @@
         {
             "group": "androidx.compose.ui",
             "name": "ui-geometry",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -424,7 +446,7 @@
         {
             "group": "androidx.compose.ui",
             "name": "ui-geometry-android",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -435,7 +457,7 @@
         {
             "group": "androidx.compose.ui",
             "name": "ui-graphics",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -446,7 +468,7 @@
         {
             "group": "androidx.compose.ui",
             "name": "ui-graphics-android",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -457,7 +479,7 @@
         {
             "group": "androidx.compose.ui",
             "name": "ui-text",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -468,7 +490,7 @@
         {
             "group": "androidx.compose.ui",
             "name": "ui-text-android",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -479,7 +501,7 @@
         {
             "group": "androidx.compose.ui",
             "name": "ui-tooling-preview",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -490,7 +512,7 @@
         {
             "group": "androidx.compose.ui",
             "name": "ui-tooling-preview-android",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -501,7 +523,7 @@
         {
             "group": "androidx.compose.ui",
             "name": "ui-unit",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -512,7 +534,7 @@
         {
             "group": "androidx.compose.ui",
             "name": "ui-unit-android",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -523,7 +545,7 @@
         {
             "group": "androidx.compose.ui",
             "name": "ui-util",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -534,7 +556,7 @@
         {
             "group": "androidx.compose.ui",
             "name": "ui-util-android",
-            "version": "1.11.2",
+            "version": "1.13.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -609,31 +631,9 @@
             ]
         },
         {
-            "group": "androidx.documentfile",
-            "name": "documentfile",
-            "version": "1.0.0",
-            "licenses": [
-                "The Apache Software License, Version 2.0"
-            ],
-            "cves": [
-                
-            ]
-        },
-        {
-            "group": "androidx.dynamicanimation",
-            "name": "dynamicanimation",
-            "version": "1.0.0",
-            "licenses": [
-                "The Apache Software License, Version 2.0"
-            ],
-            "cves": [
-                
-            ]
-        },
-        {
             "group": "androidx.emoji2",
             "name": "emoji2",
-            "version": "1.4.0",
+            "version": "1.7.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -644,6 +644,28 @@
         {
             "group": "androidx.graphics",
             "name": "graphics-path",
+            "version": "1.1.0",
+            "licenses": [
+                "The Apache Software License, Version 2.0"
+            ],
+            "cves": [
+                
+            ]
+        },
+        {
+            "group": "androidx.graphics",
+            "name": "graphics-shapes",
+            "version": "1.0.1",
+            "licenses": [
+                "The Apache Software License, Version 2.0"
+            ],
+            "cves": [
+                
+            ]
+        },
+        {
+            "group": "androidx.graphics",
+            "name": "graphics-shapes-android",
             "version": "1.0.1",
             "licenses": [
                 "The Apache Software License, Version 2.0"
@@ -655,17 +677,6 @@
         {
             "group": "androidx.interpolator",
             "name": "interpolator",
-            "version": "1.0.0",
-            "licenses": [
-                "The Apache Software License, Version 2.0"
-            ],
-            "cves": [
-                
-            ]
-        },
-        {
-            "group": "androidx.legacy",
-            "name": "legacy-support-core-utils",
             "version": "1.0.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
@@ -884,9 +895,9 @@
             ]
         },
         {
-            "group": "androidx.loader",
-            "name": "loader",
-            "version": "1.0.0",
+            "group": "androidx.navigationevent",
+            "name": "navigationevent",
+            "version": "1.1.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -895,20 +906,9 @@
             ]
         },
         {
-            "group": "androidx.localbroadcastmanager",
-            "name": "localbroadcastmanager",
-            "version": "1.0.0",
-            "licenses": [
-                "The Apache Software License, Version 2.0"
-            ],
-            "cves": [
-                
-            ]
-        },
-        {
-            "group": "androidx.print",
-            "name": "print",
-            "version": "1.0.0",
+            "group": "androidx.navigationevent",
+            "name": "navigationevent-android",
+            "version": "1.1.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -985,7 +985,7 @@
         {
             "group": "androidx.savedstate",
             "name": "savedstate",
-            "version": "1.4.0",
+            "version": "1.5.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -996,7 +996,7 @@
         {
             "group": "androidx.savedstate",
             "name": "savedstate-android",
-            "version": "1.4.0",
+            "version": "1.5.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -1007,7 +1007,7 @@
         {
             "group": "androidx.savedstate",
             "name": "savedstate-compose",
-            "version": "1.4.0",
+            "version": "1.5.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -1018,7 +1018,7 @@
         {
             "group": "androidx.savedstate",
             "name": "savedstate-compose-android",
-            "version": "1.4.0",
+            "version": "1.5.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -1029,7 +1029,7 @@
         {
             "group": "androidx.savedstate",
             "name": "savedstate-ktx",
-            "version": "1.4.0",
+            "version": "1.5.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -1107,17 +1107,6 @@
             "group": "androidx.tracing",
             "name": "tracing-ktx",
             "version": "1.2.0",
-            "licenses": [
-                "The Apache Software License, Version 2.0"
-            ],
-            "cves": [
-                
-            ]
-        },
-        {
-            "group": "androidx.transition",
-            "name": "transition",
-            "version": "1.6.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
