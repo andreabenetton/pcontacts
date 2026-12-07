@@ -1,6 +1,6 @@
 {
     "schema": 2,
-    "generatedAt": "2026-12-23T18:21:03Z",
+    "generatedAt": "2026-12-23T18:22:30Z",
     "source": "osv.dev",
     "dependencies": [
         {
@@ -1371,7 +1371,7 @@
         {
             "group": "org.jetbrains.kotlin",
             "name": "kotlin-stdlib",
-            "version": "2.4.21",
+            "version": "2.5.0",
             "licenses": [
                 "Apache-2.0"
             ],
@@ -1382,7 +1382,7 @@
         {
             "group": "org.jetbrains.kotlin",
             "name": "kotlin-stdlib-common",
-            "version": "2.4.21",
+            "version": "2.5.0",
             "licenses": [
                 "Apache-2.0"
             ],
