@@ -1,6 +1,6 @@
 {
     "schema": 2,
-    "generatedAt": "2026-12-23T18:20:48Z",
+    "generatedAt": "2026-12-23T18:21:03Z",
     "source": "osv.dev",
     "dependencies": [
         {
@@ -567,7 +567,7 @@
         {
             "group": "androidx.core",
             "name": "core",
-            "version": "1.16.0",
+            "version": "1.20.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -578,7 +578,7 @@
         {
             "group": "androidx.core",
             "name": "core-ktx",
-            "version": "1.16.0",
+            "version": "1.20.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -677,7 +677,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-common",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -688,7 +688,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-common-java8",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -699,7 +699,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-common-jvm",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -710,7 +710,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-livedata",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -721,7 +721,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-livedata-core",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -732,7 +732,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-livedata-core-ktx",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -743,7 +743,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-process",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -754,7 +754,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-runtime",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -765,7 +765,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-runtime-android",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -776,7 +776,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-runtime-compose",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -787,7 +787,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-runtime-compose-android",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -798,7 +798,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-runtime-ktx",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -809,7 +809,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-runtime-ktx-android",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -820,7 +820,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-service",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -831,7 +831,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-viewmodel",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -842,7 +842,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-viewmodel-android",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -853,7 +853,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-viewmodel-ktx",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -864,7 +864,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-viewmodel-savedstate",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -875,7 +875,7 @@
         {
             "group": "androidx.lifecycle",
             "name": "lifecycle-viewmodel-savedstate-android",
-            "version": "2.9.4",
+            "version": "2.10.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -985,7 +985,7 @@
         {
             "group": "androidx.savedstate",
             "name": "savedstate",
-            "version": "1.3.2",
+            "version": "1.4.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -996,7 +996,7 @@
         {
             "group": "androidx.savedstate",
             "name": "savedstate-android",
-            "version": "1.3.2",
+            "version": "1.4.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -1007,7 +1007,7 @@
         {
             "group": "androidx.savedstate",
             "name": "savedstate-compose",
-            "version": "1.3.2",
+            "version": "1.4.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -1018,7 +1018,7 @@
         {
             "group": "androidx.savedstate",
             "name": "savedstate-compose-android",
-            "version": "1.3.2",
+            "version": "1.4.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
@@ -1029,7 +1029,7 @@
         {
             "group": "androidx.savedstate",
             "name": "savedstate-ktx",
-            "version": "1.3.2",
+            "version": "1.4.0",
             "licenses": [
                 "The Apache Software License, Version 2.0"
             ],
