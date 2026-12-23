@@ -20,14 +20,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   another device). The sign-in form used to reset without a word, or say
   only "Sign-in failed". It now names the verification Proton asked for,
   and a step refused after the password was accepted shows Proton's HTTP
-  status, code and endpoint, so it can be reported. Signing in on such an
-  account is still not possible; see the known limitations (#112).
+  status, code and endpoint, so it can be reported. A sign-in that finds
+  no usable key on the account says that as well. When Proton asks for
+  such a verification, signing in is still not possible; see the known
+  limitations (#112).
 - **A block by Proton is no longer answered with "try again in a few
   minutes".** When Proton blocks sign-in attempts (code 2028), the message
   now says so and asks to wait instead of retrying.
 
 ### Changed
 
+- **Post-quantum keys are covered by tests.** Unlocking one of Proton's
+  opt-in post-quantum keys and reading, verifying, encrypting and signing
+  contact cards with it is now tested against keys and cards made by
+  Proton's own OpenPGP library, on the JVM and on Android. Nothing in the
+  app had to change for it. An account that opted in has not been tested
+  yet; see the known limitations (#112).
 - **Dependencies updated:** Compose BOM 2026.12.00, androidx.core 1.20.0,
   jackson-core 2.23.1; the build moves to Kotlin 2.5.0, Android Gradle
   Plugin 9.5.3, Gradle 9.9.4 and KSP 2.3.16. Building from source now

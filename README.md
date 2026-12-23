@@ -37,9 +37,13 @@ Once contacts are in Android's address book, every app allowed to read contacts 
 
 pcontacts uses the API of Proton's own web client, which Proton does not document or support for third-party apps. Proton may change it at any time, and pcontacts will then need an update. Protocol details are in [API research](docs/API_RESEARCH.md).
 
-### Accounts with Proton Sentinel cannot sign in yet
+### Accounts with Proton Sentinel can be refused at sign-in
 
-With [Proton Sentinel](https://proton.me/support/proton-sentinel) on, Proton asks a new sign-in for more than the captcha: a code sent to the recovery address or phone, or approval from a device that is already signed in. pcontacts cannot show those steps yet and says so when Proton asks for them. Repeating the attempt does not help and can get the sign-in blocked by Proton. Reporters on [#112](https://github.com/andreabenetton/pcontacts/issues/112) signed in after turning Sentinel off.
+With [Proton Sentinel](https://proton.me/support/proton-sentinel) on, Proton can ask a new sign-in for more than the captcha: a code sent to the recovery address or phone, or approval from a device that is already signed in. pcontacts cannot show those steps yet and says so when Proton asks for them. Repeating the attempt does not help and can get the sign-in blocked by Proton. Proton does not always ask: a test account with Sentinel on signed in without any extra step. Reporters on [#112](https://github.com/andreabenetton/pcontacts/issues/112) signed in after turning Sentinel off, and one reports that the session stays valid when Sentinel is turned back on afterwards.
+
+### Post-quantum encryption is not validated on an account yet
+
+Proton's opt-in post-quantum keys (PGP v6) are handled by the same code as the other keys: unlocking such a key and reading, verifying, encrypting and signing contact cards with it is tested against keys and cards made by Proton's own OpenPGP library, on the JVM and on Android. No account that opted in has been tested yet, and one user reports that sign-in stopped working after opting in ([#112](https://github.com/andreabenetton/pcontacts/issues/112)). Proton also lists a pcontacts session as outdated and does not offer the opt-in while one is open; closing that session signs pcontacts out on that phone.
 
 ### Auto-saved senders sync too
 
