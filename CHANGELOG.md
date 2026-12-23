@@ -10,6 +10,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **A sign-in that Proton stops part-way now says why.** On an account
+  with Proton Sentinel, Proton asks for a verification pcontacts cannot
+  show (a code sent to the recovery address or phone, or approval from
+  another device). The sign-in form used to reset without a word, or say
+  only "Sign-in failed". It now names the verification Proton asked for,
+  and a step refused after the password was accepted shows Proton's HTTP
+  status, code and endpoint, so it can be reported. Signing in on such an
+  account is still not possible; see the known limitations (#112).
+- **A block by Proton is no longer answered with "try again in a few
+  minutes".** When Proton blocks sign-in attempts (code 2028), the message
+  now says so and asks to wait instead of retrying.
+
 ## [2.6.1] - 2026-11-18
 
 ### Security

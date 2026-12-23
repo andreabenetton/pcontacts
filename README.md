@@ -37,6 +37,10 @@ Once contacts are in Android's address book, every app allowed to read contacts 
 
 pcontacts uses the API of Proton's own web client, which Proton does not document or support for third-party apps. Proton may change it at any time, and pcontacts will then need an update. Protocol details are in [API research](docs/API_RESEARCH.md).
 
+### Accounts with Proton Sentinel cannot sign in yet
+
+With [Proton Sentinel](https://proton.me/support/proton-sentinel) on, Proton asks a new sign-in for more than the captcha: a code sent to the recovery address or phone, or approval from a device that is already signed in. pcontacts cannot show those steps yet and says so when Proton asks for them. Repeating the attempt does not help and can get the sign-in blocked by Proton. Reporters on [#112](https://github.com/andreabenetton/pcontacts/issues/112) signed in after turning Sentinel off.
+
 ### Auto-saved senders sync too
 
 pcontacts mirrors your Proton address book. If Proton Mail's **Automatically save contacts** setting is on (`mail.proton.me → Settings → Messages and composing`), Proton adds people you exchange mail with to the address book on its own, and pcontacts syncs them as well. Proton does not mark auto-saved contacts, so pcontacts cannot tell them apart from the ones you created. To trim the list, turn the setting off and delete the unwanted contacts on the web; the next sync follows.

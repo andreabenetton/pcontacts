@@ -13,6 +13,8 @@ What has shipped is recorded in the [CHANGELOG](../CHANGELOG.md).
 
 - [ ] Multi-account support
 - [ ] FIDO2/WebAuthn 2FA
+- [ ] Sign-in on accounts with Proton Sentinel: Proton asks for a code sent to the recovery address or phone, or for approval from another device; the app shows only the captcha and now says so (#112)
+- [ ] Post-quantum (PGP v6) keys: an account that opted in is reported not to sign in (#112); not yet tested here
 
 ## To investigate
 
