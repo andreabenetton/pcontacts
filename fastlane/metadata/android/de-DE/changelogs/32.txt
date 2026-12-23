@@ -1,0 +1,6 @@
+Version 2.6.2.
+
+* Eine von Proton unterbrochene Anmeldung sagt jetzt, warum: Sie nennt die verlangte Verifizierung (bei Konten mit Proton Sentinel) und zeigt Status, Code und Endpunkt eines abgelehnten Schritts.
+* Eine Sperre durch Proton wird nicht mehr mit „in ein paar Minuten erneut versuchen“ beantwortet.
+* Post-Quanten-Schlüssel sind jetzt durch Tests abgedeckt; ein Konto damit wurde noch nicht getestet.
+* Abhängigkeiten aktualisiert.

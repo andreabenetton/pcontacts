@@ -1,0 +1,6 @@
+Version 2.6.2.
+
+* Une connexion que Proton interrompt dit maintenant pourquoi : elle nomme la vérification demandée (comptes avec Proton Sentinel) et affiche le statut, le code et le point d'accès de l'étape refusée.
+* Un blocage par Proton ne reçoit plus la réponse « réessayez dans quelques minutes ».
+* Les clés post-quantiques sont couvertes par des tests ; aucun compte qui les utilise n'a encore été testé.
+* Dépendances mises à jour.

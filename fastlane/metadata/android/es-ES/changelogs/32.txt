@@ -1,0 +1,6 @@
+Versión 2.6.2.
+
+* Un inicio de sesión que Proton detiene a medias ahora dice por qué: nombra la verificación pedida (en cuentas con Proton Sentinel) y muestra el estado, el código y el endpoint del paso rechazado.
+* Un bloqueo de Proton ya no se responde con «inténtalo en unos minutos».
+* Las claves poscuánticas ya están cubiertas por pruebas; aún no se ha probado una cuenta que las use.
+* Dependencias actualizadas.

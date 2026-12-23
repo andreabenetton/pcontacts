@@ -1,0 +1,6 @@
+Version 2.6.2.
+
+* A sign-in that Proton stops part-way now says why: it names the verification Proton asked for (seen on accounts with Proton Sentinel) and shows Proton's status, code and endpoint for a refused step.
+* A block by Proton is no longer answered with "try again in a few minutes".
+* Post-quantum keys are now covered by tests; an account that uses them has not been tested yet.
+* Dependencies updated.

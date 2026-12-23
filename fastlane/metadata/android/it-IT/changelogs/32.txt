@@ -1,0 +1,6 @@
+Versione 2.6.2.
+
+* Un accesso che Proton interrompe a metà ora dice perché: indica la verifica richiesta (sugli account con Proton Sentinel) e mostra stato, codice ed endpoint del passaggio rifiutato.
+* A un blocco di Proton non si risponde più con «riprova tra qualche minuto».
+* Le chiavi post-quantistiche sono ora coperte da test; un account che le usa non è ancora stato provato.
+* Dipendenze aggiornate.
