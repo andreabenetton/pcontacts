@@ -64,7 +64,9 @@ class SrpLoginOrchestratorTest {
             start()
         }
         secretStore = InMemorySecretStore()
-        session = InMemorySession()
+        // Most tests start on an unauthenticated session that is already open (ADR-0028), as
+        // after a wrong password; the tests about opening it start from an empty one.
+        session = InMemorySession(uid = "kept-uid", accessToken = "kept-token")
     }
 
     @After fun tearDown() {
@@ -101,6 +103,88 @@ class SrpLoginOrchestratorTest {
         // /core/v4/auth/2fa can be called with x-pm-uid + Authorization set.
         assertEquals("uid-2fa", secretStore.uid())
         assertNotNull(secretStore.accessToken())
+    }
+
+    @Test fun login_opens_an_unauthenticated_session_first_and_signs_in_on_it() = runTest {
+        session.clear()
+        enqueueSessionResponse(uid = "opened-uid", accessToken = "opened-token")
+        enqueueInfoResponse()
+        enqueueAuthResponse(uid = "opened-uid", twoFactor = 0)
+        enqueueUserResponse(primaryKeyId = "kp-1")
+        enqueueKeySaltsResponse(primaryKeyId = "kp-1", saltB64 = SAMPLE_SALT_B64)
+
+        val result = newOrchestrator().login("alice@proton.test", "p4ssw0rd".toCharArray())
+
+        assertEquals(LoginResult.Success(uid = "opened-uid", username = "alice@proton.test"), result)
+        val open = server.takeRequest()
+        assertEquals("/auth/v4/sessions", open.path)
+        assertNull(open.getHeader("x-pm-uid"))
+        for (path in listOf("/core/v4/auth/info", "/core/v4/auth")) {
+            val onSession = server.takeRequest()
+            assertEquals(path, onSession.path)
+            assertEquals("opened-uid", onSession.getHeader("x-pm-uid"))
+            assertEquals("Bearer opened-token", onSession.getHeader("Authorization"))
+        }
+        // /auth signed the same session in: its token replaces the unauthenticated one.
+        assertEquals("access-token-XYZ", session.accessToken())
+    }
+
+    @Test fun a_session_kept_from_an_earlier_attempt_is_used_again() = runTest {
+        enqueueInfoResponse()
+        enqueueAuthResponse(uid = "kept-uid", twoFactor = 1)
+
+        newOrchestrator().login("bob@proton.test", "x".toCharArray())
+
+        val info = server.takeRequest()
+        assertEquals("/core/v4/auth/info", info.path)
+        assertEquals("kept-uid", info.getHeader("x-pm-uid"))
+        assertEquals("Bearer kept-token", info.getHeader("Authorization"))
+    }
+
+    @Test fun a_kept_session_that_answers_401_is_replaced_once() = runTest {
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"Code":401,"Error":"Invalid access token"}"""))
+        enqueueSessionResponse(uid = "new-uid", accessToken = "new-token")
+        enqueueInfoResponse()
+        enqueueAuthResponse(uid = "new-uid", twoFactor = 1)
+
+        val result = newOrchestrator().login("bob@proton.test", "x".toCharArray())
+
+        assertEquals(LoginResult.TwoFactorRequired(uid = "new-uid", username = "bob@proton.test"), result)
+        assertEquals("kept-uid", server.takeRequest().getHeader("x-pm-uid"))
+        assertEquals("/auth/v4/sessions", server.takeRequest().path)
+        assertEquals("new-uid", server.takeRequest().getHeader("x-pm-uid"))
+    }
+
+    @Test fun a_new_session_that_answers_401_is_not_replaced() = runTest {
+        session.clear()
+        enqueueSessionResponse(uid = "opened-uid", accessToken = "opened-token")
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"Code":401,"Error":"Invalid access token"}"""))
+
+        val result = newOrchestrator().login("u", "p".toCharArray())
+
+        assertTrue("expected Failed(info_failed), was $result", result is LoginResult.Failed && result.reason == "info_failed")
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun a_session_that_cannot_be_opened_fails_before_any_credential_is_sent() = runTest {
+        session.clear()
+        server.enqueue(MockResponse().setResponseCode(500).setBody("server error"))
+
+        val result = newOrchestrator().login("u", "p".toCharArray())
+
+        assertTrue("expected Failed(info_failed), was $result", result is LoginResult.Failed && result.reason == "info_failed")
+        assertEquals(1, server.requestCount)
+        assertNull(session.uid())
+        assertNull(secretStore.uid())
+    }
+
+    @Test fun a_refused_client_version_when_opening_the_session_says_so() = runTest {
+        session.clear()
+        server.enqueue(MockResponse().setResponseCode(422).setBody("""{"Code":8004,"Error":"Operation not allowed"}"""))
+
+        val result = newOrchestrator().login("u", "p".toCharArray())
+
+        assertTrue("was $result", result is LoginResult.Failed && result.reason == "appversion_rejected")
     }
 
     @Test fun info_call_failure_yields_info_failed_and_persists_nothing() = runTest {
@@ -479,6 +563,7 @@ class SrpLoginOrchestratorTest {
     }
 
     @Test fun submitTwoFactorCode_without_session_returns_no_session() = runTest {
+        session.clear()
         // No login() preceded; session is empty.
         val result = newOrchestrator().submitTwoFactorCode("000000")
         assertTrue(
@@ -1100,6 +1185,14 @@ class SrpLoginOrchestratorTest {
     private fun wrapInPgpEnvelope(b64: String): String =
         "-----BEGIN PGP SIGNED MESSAGE-----\\nHash: SHA256\\n\\n$b64\\n" +
             "-----BEGIN PGP SIGNATURE-----\\nFAKE\\n-----END PGP SIGNATURE-----\\n"
+
+    private fun enqueueSessionResponse(uid: String, accessToken: String) {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"Code":1000,"AccessToken":"$accessToken","RefreshToken":"r","TokenType":"Bearer","Scopes":[],"UID":"$uid"}"""
+            )
+        )
+    }
 
     private fun enqueueInfoResponse(version: Int = 4) {
         val modulusB64 = Base64.getEncoder().encodeToString(modulusBytes())

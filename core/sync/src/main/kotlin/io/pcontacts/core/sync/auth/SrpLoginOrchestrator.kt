@@ -39,7 +39,8 @@ import java.math.BigInteger
 import java.util.Base64
 
 /**
- * Coordinates one SRP login attempt end-to-end: fetch `auth/info`,
+ * Coordinates one SRP login attempt end-to-end: open an unauthenticated
+ * session (ADR-0028), fetch `auth/info` on it,
  * derive `x`, run client-side SRP, post `auth`, validate `ServerProof`,
  * persist tokens, and signal whether a 2FA challenge is outstanding.
  *
@@ -364,25 +365,42 @@ class SrpLoginOrchestrator(
         return LoginResult.Failed(reason = reason, uid = uid, username = username)
     }
 
+    /**
+     * `auth/info` on an unauthenticated session (ADR-0028). A session already in [session] is
+     * used again: the one a wrong password or a captcha left there (`[V]` WebClients
+     * `unAuthenticatedApi.ts` keeps its UID after a failed `auth`). One that Proton no longer
+     * knows answers 401 and is replaced once, as the web client does.
+     */
     private suspend fun fetchInfo(username: String): Step<InfoResponse> = try {
-        Step.Ok(api.getInfo(InfoRequest(username = username)))
+        val kept = session.uid() != null
+        if (!kept) openSession(api, session)
+        val info = try {
+            api.getInfo(InfoRequest(username = username))
+        } catch (e: HttpException) {
+            if (!kept || e.code() != HTTP_UNAUTHORIZED) throw e
+            logger.info { "auth/info returned 401 on the kept session — opening a new one" }
+            openSession(api, session)
+            api.getInfo(InfoRequest(username = username))
+        }
+        Step.Ok(info)
     } catch (e: HumanVerificationRequiredException) {
-        // 9001 on /auth/info — the pre-session captcha path Proton uses on
-        // fresh IPs. Surface as HV; the UI launches the captcha then retries.
-        logger.warn { "auth/info returned 9001 — human verification required" }
+        // 9001 before /auth — the captcha path Proton uses on fresh IPs.
+        // Surface as HV; the UI launches the captcha then retries.
+        logger.warn { "session or auth/info returned 9001 — human verification required" }
         Step.Abort(verificationResult(e))
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
-        // [V] HTTP 400/422 from auth/info indicate x-pm-appversion rejection
-        // (custom client ID or version below the acceptance window). Distinct
-        // from network/parse errors so the UI can surface "app may be outdated".
+        // [V] HTTP 400/422 from auth/info or from opening the session indicate
+        // x-pm-appversion rejection (custom client ID or version outside the
+        // accepted ones). Distinct from network/parse errors so the UI can
+        // surface "app may be outdated".
         val httpCode = t.httpStatusCode()
         if (httpCode == 400 || httpCode == 422) {
-            logger.warn { "auth/info returned HTTP $httpCode — likely x-pm-appversion rejected" }
+            logger.warn { "session or auth/info returned HTTP $httpCode — likely x-pm-appversion rejected" }
             Step.Abort(LoginResult.Failed(reason = "appversion_rejected"))
         } else {
-            logger.error(t) { "getInfo failed" }
+            logger.error(t) { "opening the session or getInfo failed" }
             Step.Abort(LoginResult.Failed(reason = "info_failed"))
         }
     }
@@ -691,6 +709,14 @@ class SrpLoginOrchestrator(
         const val PROTON_PASSWORD_WRONG = 8002
         const val PROTON_BANNED = 2028
         const val MIN_AUTH_VERSION = 3
+        const val HTTP_UNAUTHORIZED = 401
+
+        /** Replaces what [session] holds with a new unauthenticated session (ADR-0028). */
+        suspend fun openSession(api: ProtonAuthApi, session: InMemorySession) {
+            session.clear()
+            val opened = api.createSession()
+            session.update(uid = opened.uid, accessToken = opened.accessToken)
+        }
 
         /** The salt of [primary] among [salts], or why sign-in cannot go on without it. */
         fun saltOf(primary: UserKeyDto, salts: List<KeySaltDto>): String {
