@@ -173,6 +173,7 @@ jobs:
             ./gradlew --no-daemon --stacktrace
             :core:contacts-writer:connectedDebugAndroidTest
             :core:storage:connectedDebugAndroidTest
+            :core:sync:connectedDebugAndroidTest
             :feature:onboarding:connectedDebugAndroidTest
             :feature:settings:connectedDebugAndroidTest
 

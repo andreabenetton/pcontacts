@@ -169,6 +169,7 @@ the tagged commit and the published release APK.
 
 # Instrumented tests (requires connected device or emulator):
 ./gradlew :core:contacts-writer:connectedDebugAndroidTest \
+          :core:sync:connectedDebugAndroidTest \
           :feature:onboarding:connectedDebugAndroidTest \
           :feature:settings:connectedDebugAndroidTest
 ```

@@ -12,6 +12,7 @@ android {
 
     defaultConfig {
         minSdk = libs.versions.android.min.sdk.get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     compileOptions {
@@ -22,6 +23,20 @@ android {
     sourceSets {
         getByName("main") {
             java.directories.add("src/main/kotlin")
+        }
+        // The OpenPGP code on a real Android runtime, against the vectors :core:crypto's JVM
+        // tests use (a pure-JVM module cannot run on a device itself).
+        getByName("androidTest") {
+            java.directories.add("src/androidTest/kotlin")
+            assets.directories.add("../crypto/src/test/resources")
+        }
+    }
+
+    packaging {
+        resources {
+            // The test APK packs BouncyCastle's three jars, which ship identical files under
+            // these paths; same rule as in :app.
+            excludes += setOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/LICENSE.md")
         }
     }
 }
@@ -55,6 +70,10 @@ dependencies {
     // ContactDecryptBootstrapTest builds real PGP keys inline so the
     // end-to-end test exercises actual BouncyCastle crypto.
     testImplementation(libs.bundles.bouncycastle)
+
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.junit)
 
     lintChecks(project(":tools:lint"))
 }
