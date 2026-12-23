@@ -200,12 +200,7 @@ class SrpLoginOrchestrator(
         LoginResult.Success(uid = uid, username = username)
     } catch (e: HumanVerificationRequiredException) {
         logger.warn { "key-derivation step returned 9001 — human verification required" }
-        LoginResult.HumanVerificationRequired(
-            verificationUrl = e.verificationUrl,
-            uid = uid,
-            username = username,
-            stage = stage
-        )
+        verificationResult(e, uid, username, stage).also { if (it is LoginResult.Failed) clearHalfSession() }
     } catch (e: CancellationException) {
         throw e
     } catch (expected: KeyPasswordRejectedException) {
@@ -244,6 +239,32 @@ class SrpLoginOrchestrator(
         logger.warn { "login password does not open the primary key" }
         clearHalfSession()
         return LoginResult.Failed(reason = "key_unlock_failed", uid = uid, username = username)
+    }
+
+    /**
+     * A 9001 as the caller must treat it. With a captcha URL the in-app WebView answers it
+     * (ADR-0019). Without one, when Proton names what it wants instead — `[V]` WebClients
+     * `HumanVerificationMethodType`: `ownership-email`, `ownership-sms`, `session-notification`;
+     * `[A]` what an account with Proton Sentinel gets (issue #112) — this app cannot answer it:
+     * fail closed with the names, so the user is told. No URL and no names stays as it was.
+     */
+    private fun verificationResult(
+        e: HumanVerificationRequiredException,
+        uid: String? = null,
+        username: String? = null,
+        stage: LoginResult.HvStage = LoginResult.HvStage.CREDENTIALS
+    ): LoginResult {
+        if (e.verificationUrl != null || e.methods.isEmpty()) {
+            return LoginResult.HumanVerificationRequired(e.verificationUrl, uid, username, stage)
+        }
+        val methods = e.methods.joinToString(", ")
+        logger.warn { "9001 offers no captcha (methods: $methods) — this app cannot answer it" }
+        return LoginResult.Failed(
+            reason = "verification_unsupported",
+            uid = uid,
+            username = username,
+            detail = methods
+        )
     }
 
     private fun clearHalfSession() {
@@ -348,7 +369,7 @@ class SrpLoginOrchestrator(
         // 9001 on /auth/info — the pre-session captcha path Proton uses on
         // fresh IPs. Surface as HV; the UI launches the captcha then retries.
         logger.warn { "auth/info returned 9001 — human verification required" }
-        Step.Abort(LoginResult.HumanVerificationRequired(verificationUrl = e.verificationUrl))
+        Step.Abort(verificationResult(e))
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
@@ -439,7 +460,7 @@ class SrpLoginOrchestrator(
             // 2FA prompt follows). We surface the requirement so the Login UI
             // can open the captcha WebView (ADR-0019) and re-invoke login() after.
             logger.warn { "auth returned 9001 — human verification required" }
-            return Step.Abort(LoginResult.HumanVerificationRequired(verificationUrl = e.verificationUrl))
+            return Step.Abort(verificationResult(e))
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
@@ -607,12 +628,7 @@ class SrpLoginOrchestrator(
             // existing 2FA UID stays in `session` so the retried /auth/2fa
             // (after captcha) still carries x-pm-uid + Authorization.
             logger.warn { "auth2FA returned 9001 — human verification required" }
-            return LoginResult.HumanVerificationRequired(
-                verificationUrl = e.verificationUrl,
-                uid = uid,
-                username = username,
-                stage = LoginResult.HvStage.TWO_FACTOR
-            )
+            return verificationResult(e, uid, username, LoginResult.HvStage.TWO_FACTOR)
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {

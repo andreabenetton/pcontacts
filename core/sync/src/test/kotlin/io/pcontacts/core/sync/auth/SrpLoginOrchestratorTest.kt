@@ -243,10 +243,10 @@ class SrpLoginOrchestratorTest {
         assertNull(secretStore.accessToken())
     }
 
-    @Test fun auth_9001_without_captcha_method_returns_HumanVerificationRequired_with_null_url() = runTest {
+    // Issue #112: what an account with Proton Sentinel is asked for. The null URL this used to
+    // return made the sign-in form reset without a word.
+    @Test fun auth_9001_offering_no_captcha_fails_closed_naming_the_methods() = runTest {
         enqueueInfoResponse()
-        // 9001 with only email/sms methods — the interceptor returns null URL
-        // so the UI falls back to a "verify on the web" dialog.
         server.enqueue(
             MockResponse()
                 .setResponseCode(422)
@@ -254,17 +254,58 @@ class SrpLoginOrchestratorTest {
                 .setBody(
                     """{"Code":9001,"Error":"Human verification required",""" +
                         """"Details":{"HumanVerificationToken":"t1",""" +
-                        """"HumanVerificationMethods":["email","sms"]}}"""
+                        """"HumanVerificationMethods":["ownership-email","ownership-sms"]}}"""
                 )
         )
 
         val result = newOrchestrator().login("u", "p".toCharArray())
 
-        assertTrue(
-            "expected HumanVerificationRequired, was $result",
-            result is LoginResult.HumanVerificationRequired
+        assertEquals(
+            LoginResult.Failed(reason = "verification_unsupported", detail = "ownership-email, ownership-sms"),
+            result
         )
-        assertNull((result as LoginResult.HumanVerificationRequired).verificationUrl)
+    }
+
+    @Test fun auth_9001_naming_no_method_keeps_the_null_url_result() = runTest {
+        enqueueInfoResponse()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(422)
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"Code":9001,"Error":"Human verification required"}""")
+        )
+
+        val result = newOrchestrator().login("u", "p".toCharArray())
+
+        assertEquals(LoginResult.HumanVerificationRequired(verificationUrl = null), result)
+    }
+
+    @Test fun key_derivation_9001_offering_no_captcha_fails_closed_and_drops_the_half_session() = runTest {
+        enqueueInfoResponse()
+        enqueueAuthResponse(uid = "uid-held", twoFactor = 0)
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(422)
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"Code":9001,"Details":{"HumanVerificationToken":"t1",""" +
+                        """"HumanVerificationMethods":["session-notification","ownership-email"]}}"""
+                )
+        )
+
+        val result = newOrchestrator().login("u", "p".toCharArray())
+
+        assertEquals(
+            LoginResult.Failed(
+                reason = "verification_unsupported",
+                uid = "uid-held",
+                username = "u",
+                detail = "session-notification, ownership-email"
+            ),
+            result
+        )
+        assertNull(secretStore.uid())
+        assertNull(secretStore.accessToken())
     }
 
     @Test fun submitTwoFactorCode_after_9001_retries_on_the_same_session_with_a_fresh_code() = runTest {
