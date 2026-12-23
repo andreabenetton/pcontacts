@@ -40,6 +40,7 @@
     <string name="login_error_app_version">Proton 已不再接受此应用版本。请更新 pcontacts。</string>
     <string name="login_error_modulus">无法验证 Proton 的身份。您的连接可能被拦截；登录已中止。</string>
     <string name="login_error_key_derivation">密码已被接受，但下一步失败了（%1$s）。如果问题持续出现，请报告此消息，不要反复重试。</string>
+    <string name="login_error_verification_unsupported">Proton 要求进行 pcontacts 目前无法显示的验证（%1$s）。已知启用 Proton Sentinel 的账户会出现这种情况。请不要反复重试：多次尝试可能导致登录被阻止。</string>
     <string name="login_error_generic">登录失败。请重试。</string>
 
     <!-- 双重验证错误信息 -->

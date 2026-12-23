@@ -40,6 +40,7 @@
     <string name="login_error_app_version">Cette version de l\'app n\'est plus acceptée par Proton. Veuillez mettre à jour pcontacts.</string>
     <string name="login_error_modulus">Impossible de vérifier l\'identité de Proton. Votre connexion est peut-être interceptée ; la connexion a été interrompue.</string>
     <string name="login_error_key_derivation">Le mot de passe a été accepté, mais l\'étape suivante a échoué (%1$s). Si cela se reproduit, signalez ce message au lieu de réessayer de nombreuses fois.</string>
+    <string name="login_error_verification_unsupported">Proton demande une vérification que pcontacts ne peut pas encore afficher (%1$s). Cela se produit sur les comptes avec Proton Sentinel. Ne réessayez pas à répétition : des tentatives répétées peuvent entraîner le blocage de la connexion.</string>
     <string name="login_error_generic">Échec de la connexion. Veuillez réessayer.</string>
 
     <!-- Messages d'erreur de l'authentification à deux facteurs -->

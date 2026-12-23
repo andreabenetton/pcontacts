@@ -608,4 +608,23 @@ class LoginViewModelTest {
         assertEquals(expected, vm.uiState.value)
         assertEquals(R.string.login_error_key_derivation, secondPasswordErrorRes("key_derivation_failed"))
     }
+
+    // Issue #112: a verification this app cannot show is an error with a text of its own, not a
+    // hand-off to the verification screen (which, with no URL, used to reset the form silently).
+    @Test fun a_verification_the_app_cannot_show_is_a_failure_naming_the_methods() = runTest {
+        val unsupported = LoginResult.Failed(reason = "verification_unsupported", detail = "ownership-email")
+        val vm = LoginViewModel(
+            attemptLogin = { _, _ -> unsupported },
+            submitTotp = unusedSubmitTotp,
+            workDispatcher = testDispatcher
+        )
+        vm.login("u", "p".toCharArray())
+        advanceUntilIdle()
+
+        assertEquals(LoginUiState.Failed("verification_unsupported", "ownership-email"), vm.uiState.value)
+        assertEquals(
+            R.string.login_error_verification_unsupported,
+            secondPasswordErrorRes("verification_unsupported")
+        )
+    }
 }

@@ -40,6 +40,7 @@
     <string name="login_error_app_version">This app version is no longer accepted by Proton. Please update pcontacts.</string>
     <string name="login_error_modulus">Couldn\'t verify Proton\'s identity. Your connection may be intercepted; sign-in was stopped.</string>
     <string name="login_error_key_derivation">The password was accepted, but the next step failed (%1$s). If this keeps happening, please report this message instead of retrying many times.</string>
+    <string name="login_error_verification_unsupported">Proton asks for a verification that pcontacts cannot show yet (%1$s). This is known to happen on accounts with Proton Sentinel. Please do not keep retrying: repeated attempts may get the sign-in blocked.</string>
     <string name="login_error_generic">Sign-in failed. Please try again.</string>
 
     <!-- Two-factor failure messages -->

@@ -263,6 +263,7 @@ private fun friendlyError(reason: String, detail: String?): String = when (reaso
     "modulus_signature_invalid",
     "modulus_pin_missing" -> stringResource(R.string.login_error_modulus)
     "key_derivation_failed" -> stringResource(R.string.login_error_key_derivation, detail.orEmpty())
+    "verification_unsupported" -> stringResource(R.string.login_error_verification_unsupported, detail.orEmpty())
     "key_unlock_failed" -> stringResource(R.string.login_error_key_unlock)
     "key_salt_missing" -> stringResource(R.string.login_error_key_salt)
     else -> stringResource(R.string.login_error_generic)
@@ -274,6 +275,7 @@ internal fun friendlyTotpError(reason: String, detail: String?): String = when (
     "two_factor_rejected" -> stringResource(R.string.two_factor_error_rejected)
     "no_session" -> stringResource(R.string.two_factor_error_session_expired)
     "verification_rejected" -> stringResource(R.string.two_factor_error_verification_rejected)
+    "verification_unsupported" -> stringResource(R.string.login_error_verification_unsupported, detail.orEmpty())
     "unexpected_state" -> stringResource(R.string.two_factor_error_unexpected)
     "key_derivation_failed" -> stringResource(R.string.login_error_key_derivation, detail.orEmpty())
     "key_unlock_failed" -> stringResource(R.string.login_error_key_unlock)
