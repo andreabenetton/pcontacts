@@ -77,24 +77,35 @@ The Proton server validates the `x-pm-appversion` header against a
 known set of client identifiers and a sliding version window `[V]`.
 
 The appversion is a client identifier that selects a server-side API
-**contract** — it is not "the latest official app version". The value
-we send must match the direct `auth/info` SRP flow this app implements.
+**contract**, and Proton derives from it what a session can do. Since
+ADR-0028 the app opens an unauthenticated session before `auth/info` and
+sends the version of a current Proton Mail for Android release.
 
-`[V]` Verified live against `POST core/v4/auth/info` on 2026-07-28:
+`[V]` Verified live on 2026-12-23:
+
+| Request | `android-mail@3.0.12` | `android-mail@7.12.14` |
+|---|---|---|
+| `POST auth/v4/sessions`, no `x-enforce-unauthsession` | 422 `Code 8004` | 200 + `UID`, `AccessToken` |
+| `POST auth/v4/sessions`, `x-enforce-unauthsession: true` | 200 | 200 |
+| `POST core/v4/auth/info` on that session | 200 + `Modulus` | 200 + `Modulus` ✅ |
+| `auth`, `auth/2fa`, `users`, `keys/salts` on it | not tried | 200 ✅; `auth` answers with the same `UID` and a new `AccessToken` |
+| `PgpV6Capable` of the signed-in session (`GET auth/v4/sessions`) | `false` | `true` |
+
+`[V]` Without a session, verified live against `POST core/v4/auth/info`
+on 2026-07-28 — the flow the app used through 2.6.2:
 
 | `android-mail@<semver>` | Result |
 |---|---|
 | `1.0.0` | 422 `Code 5003` (force upgrade — too old) |
-| `2.0.0` … `3.0.12` | 200 `Code 1000` + `Modulus` ✅ |
+| `2.0.0` … `3.0.12` | 200 `Code 1000` + `Modulus` |
 | `3.0.13` and up (incl. the 7.x line, `99.0.0`) | 401 "Invalid access token" |
 
-`[U]` 3.0.13+ appear to require an **unauthenticated-session** token
-obtained before `auth/info` (Proton's newer apps establish a session
-first); this app implements only the older direct flow, so it must
-stay in `2.0.0`–`3.0.12`. Bumping to the latest android-mail release
-breaks login (see the v1.3.0 regression).
+So the value and the session-first flow change together: a newer value
+without the session breaks login (the v1.3.0 regression), and the old
+value leaves the session listed as outdated.
 
-Current value: `android-mail@3.0.12` (set in `ProtonApiConfig`).
+Current value: `android-mail@7.12.14` (set in `ProtonApiConfig`).
+`[U]` The lowest version Proton lists as `PgpV6Capable`.
 
 ### Version-rejection detection
 
@@ -416,8 +427,8 @@ highlights:
 2. **ChallengePayload enforcement.** Currently accepted empty.
    Mitigation: if rejected, investigate `@protontech/challenge`
    source; last resort is WebView-based auth (out of scope for v1).
-3. **appVersion window drift.** Our `3.0.12` sits at the top of the
-   `2.0.0`–`3.0.12` window and may eventually age out.
+3. **appVersion window drift.** Our `7.12.14` was the current Proton
+   Mail for Android release on 2026-12-23 and will eventually age out.
    Mitigation: `AppVersionRejectionInterceptor` detects Code
    5003/5004 `[V]`/`[A]` and throws a typed exception so the
    SyncAdapter stops retrying and the user sees "app update

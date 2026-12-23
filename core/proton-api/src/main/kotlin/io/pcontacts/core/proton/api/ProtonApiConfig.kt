@@ -8,16 +8,13 @@ package io.pcontacts.core.proton.api
  * `x-pm-appversion` value, optional locale.
  *
  * The `x-pm-appversion` value is a client identifier that selects a
- * server-side API *contract* — it is NOT "the latest app version".
- * `[V]` The server accepts `android-mail@<semver>` for the window that
- * matches the direct `auth/info` SRP flow this app implements:
- * **2.0.0 through 3.0.12**. Verified live against `POST core/v4/auth/info`
- * on 2026-07-28 — `1.0.0` → 422 (Code 5003, force upgrade),
- * `2.0.0`/`3.0.12` → 200 + `Modulus`, `3.0.13` and up (including the
- * current 7.x line) → 401 "Invalid access token".
- * `[U]` 3.0.13+ appear to require an unauthenticated-session token
- * obtained before `auth/info`, which this app does not implement — so
- * do NOT bump this to the latest official android-mail release.
+ * server-side API *contract*, and Proton derives from it what the session
+ * can do (ADR-0028). `[V]` live 2026-12-23: `android-mail@7.12.14` signs in
+ * on an unauthenticated session opened first, and Proton lists that session
+ * as `PgpV6Capable`; a session of `android-mail@3.0.12`, the value until
+ * 2.6.2, is listed as not capable. Without a session, `auth/info` is
+ * accepted only from 2.0.0 through 3.0.12 (`[V]` live 2026-07-28), which is
+ * why the value and the session-first flow must change together.
  *
  * When the pinned version ages out, Proton responds with `Code: 5003`
  * (force upgrade) `[V]` or `5004` (API version unsupported) `[A]`.
@@ -39,6 +36,6 @@ data class ProtonApiConfig(
     }
 
     companion object {
-        const val DEFAULT_APP_VERSION: String = "3.0.12"
+        const val DEFAULT_APP_VERSION: String = "7.12.14"
     }
 }

@@ -115,7 +115,7 @@ jobs:
                   '## API canary failure',
                   '',
                   'The daily live Proton API smoke test failed. This likely means:',
-                  '- `x-pm-appversion` `android-mail@3.0.12` fell out of the acceptance window, OR',
+                  '- the `x-pm-appversion` the app sends (`DEFAULT_APP_VERSION`) fell out of the acceptance window, OR',
                   '- Proton changed an endpoint or DTO shape.',
                   '',
                   `**Run:** ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
