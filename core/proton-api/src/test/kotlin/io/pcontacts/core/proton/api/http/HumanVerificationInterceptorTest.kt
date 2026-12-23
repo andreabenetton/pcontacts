@@ -153,6 +153,41 @@ class HumanVerificationInterceptorTest {
         assertNotNull(HumanVerificationInterceptor.parseHvCode("""{"Code":"9001"}"""))
     }
 
+    // Issue #112: what Proton Sentinel asks for. No captcha among them, so no URL — but the names
+    // travel with the exception, so the user is told instead of the form silently resetting.
+    @Test fun `9001 offering only ownership methods carries their names`() {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(422)
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"Code":9001,"Details":{"HumanVerificationToken":"t1",""" +
+                        """"HumanVerificationMethods":["ownership-email","ownership-sms"]}}"""
+                )
+        )
+        val ex = assertThrows(HumanVerificationRequiredException::class.java) { get() }
+        assertNull(ex.verificationUrl)
+        assertEquals(listOf("ownership-email", "ownership-sms"), ex.methods)
+    }
+
+    @Test fun parse9001_keeps_the_methods_beside_a_captcha_url() {
+        val body = """{"Code":9001,"Details":{"HumanVerificationToken":"tok","HumanVerificationMethods":["captcha","email"]}}"""
+        val result = HumanVerificationInterceptor.parseHvCode(body)!!
+        assertNotNull(result.verificationUrl)
+        assertEquals(listOf("captcha", "email"), result.methods)
+    }
+
+    @Test fun parse9001_drops_method_names_that_are_not_plain_lowercase_words() {
+        val body = """{"Code":9001,"Details":{"HumanVerificationMethods":["sms","<b>x</b>","Has Space",7,{},"ownership-sms"]}}"""
+        assertEquals(listOf("sms", "7", "ownership-sms"), HumanVerificationInterceptor.parseHvCode(body)!!.methods)
+    }
+
+    @Test fun parse9001_without_methods_and_12087_carry_none() {
+        val none = emptyList<String>()
+        assertEquals(none, HumanVerificationInterceptor.parseHvCode("""{"Code":9001,"Details":{}}""")!!.methods)
+        assertEquals(none, HumanVerificationInterceptor.parseHvCode("""{"Code":12087}""")!!.methods)
+    }
+
     @Test fun parse9001_code_as_non_numeric_string() {
         assertNull(HumanVerificationInterceptor.parseHvCode("""{"Code":"not-a-number"}"""))
     }

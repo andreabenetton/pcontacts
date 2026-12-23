@@ -81,7 +81,10 @@ class HumanVerificationInterceptor(
                 } else {
                     logger.warn { "Proton returned Code:9001 (human verification) on ${request.url.encodedPath}" }
                 }
-                throw HumanVerificationRequiredException(verificationUrl = parsed.verificationUrl)
+                throw HumanVerificationRequiredException(
+                    verificationUrl = parsed.verificationUrl,
+                    methods = parsed.methods
+                )
             }
             // [V] Code 12087 ("CAPTCHA validation failed") signals the stored HV
             // token is no longer accepted — typically because it was bound to a
@@ -107,6 +110,8 @@ class HumanVerificationInterceptor(
         const val DEFAULT_MAX_PEEK_BYTES: Long = 8 * 1024
         const val HUMAN_VERIFICATION_CODE = 9001
         const val STALE_CAPTCHA_CODE = 12087
+        private const val MAX_METHODS = 16
+        private val METHOD_NAME = Regex("[a-z0-9-]{1,32}")
 
         private val lenientJson = Json {
             ignoreUnknownKeys = true
@@ -122,7 +127,7 @@ class HumanVerificationInterceptor(
         internal fun parseHvCode(body: String): ParsedHv? = try {
             val root = lenientJson.parseToJsonElement(body).jsonObject
             when (val code = root["Code"]?.jsonPrimitive?.int) {
-                HUMAN_VERIFICATION_CODE -> ParsedHv(code = code, verificationUrl = extractVerificationUrl(root))
+                HUMAN_VERIFICATION_CODE -> ParsedHv(code, extractVerificationUrl(root), extractMethods(root))
                 STALE_CAPTCHA_CODE -> ParsedHv(code = code, verificationUrl = null)
                 else -> null
             }
@@ -156,11 +161,7 @@ class HumanVerificationInterceptor(
             val token = details["HumanVerificationToken"]
                 ?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
                 ?: return null
-            val methods = details["HumanVerificationMethods"]
-                ?.jsonArray?.mapNotNull {
-                    try { it.jsonPrimitive.content } catch (_: Exception) { null }
-                } ?: return null
-            if ("captcha" !in methods) return null
+            if ("captcha" !in extractMethods(root)) return null
             // Built, not interpolated: the token is server-supplied and lands in a query value.
             HttpUrl.Builder()
                 .scheme("https")
@@ -172,10 +173,29 @@ class HumanVerificationInterceptor(
         } catch (_: Exception) {
             null
         }
+
+        /**
+         * The verification methods a 9001 offers (`Details.HumanVerificationMethods`): `captcha`,
+         * or — `[V]` WebClients `HumanVerificationMethodType` — ones this app cannot answer, such
+         * as `ownership-email`, `ownership-sms` (a code sent to the recovery address or phone) and
+         * `session-notification`. `[A]` Accounts with Proton Sentinel get those (issue #112).
+         * The names are server-supplied and reach the user: only short lowercase ones pass.
+         */
+        private fun extractMethods(root: Map<String, kotlinx.serialization.json.JsonElement>): List<String> = try {
+            root["Details"]?.jsonObject?.get("HumanVerificationMethods")?.jsonArray
+                ?.mapNotNull {
+                    try { it.jsonPrimitive.content } catch (_: Exception) { null }
+                }
+                ?.filter(METHOD_NAME::matches)
+                ?.take(MAX_METHODS)
+                .orEmpty()
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 }
 
-internal data class ParsedHv(val code: Int, val verificationUrl: String?)
+internal data class ParsedHv(val code: Int, val verificationUrl: String?, val methods: List<String> = emptyList())
 
 /**
  * Thrown when Proton's server requires human verification (Code 9001).
@@ -187,9 +207,12 @@ internal data class ParsedHv(val code: Int, val verificationUrl: String?)
  * response included a `Details.HumanVerificationToken` with
  * `"captcha"` in `HumanVerificationMethods` `[U]`. When null,
  * callers should show a manual-instructions dialog instead of
- * opening a browser — this is the fail-closed branch.
+ * opening a browser — this is the fail-closed branch. [methods]
+ * names what the 9001 offered instead, so the user can be told
+ * (empty when the body named none, and for Code 12087).
  */
 class HumanVerificationRequiredException(
     val verificationUrl: String? = null,
-    message: String = "Proton requires human verification (Code 9001)"
+    message: String = "Proton requires human verification (Code 9001)",
+    val methods: List<String> = emptyList()
 ) : IOException(message)
