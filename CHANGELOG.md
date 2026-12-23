@@ -26,6 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   minutes".** When Proton blocks sign-in attempts (code 2028), the message
   now says so and asks to wait instead of retrying.
 
+### Changed
+
+- **Dependencies updated:** Compose BOM 2026.12.00, androidx.core 1.20.0,
+  jackson-core 2.23.1; the build moves to Kotlin 2.5.0, Android Gradle
+  Plugin 9.5.3, Gradle 9.9.4 and KSP 2.3.16. Building from source now
+  needs the Android SDK 37.1 platform, which the build downloads itself.
+
 ## [2.6.1] - 2026-11-18
 
 ### Security
