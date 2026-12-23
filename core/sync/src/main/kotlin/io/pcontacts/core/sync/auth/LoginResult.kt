@@ -61,8 +61,9 @@ sealed interface LoginResult {
     ) : LoginResult
 
     /**
-     * [detail] is set for `auth_refused` only: Proton's HTTP status and `Code` (or the exception
-     * type when there is neither), shown to the user so a report can name them (issue #81).
+     * [detail] is set for `auth_refused` and `key_derivation_failed`: Proton's HTTP status and
+     * `Code` (or the exception type when there is neither), for the latter also the endpoint,
+     * shown to the user so a report can name them (issues #81, #112).
      */
     data class Failed(
         val reason: String,

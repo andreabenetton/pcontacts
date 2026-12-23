@@ -779,6 +779,46 @@ class SrpLoginOrchestratorTest {
         assertNull(secretStore.keyPassword())
     }
 
+    // Issue #112: Proton accepted the password, then refused the next call with an HTTP 400 the
+    // log could not name. The status, the Proton code and the endpoint now reach the user.
+    @Test fun key_derivation_refusal_on_users_names_status_code_and_endpoint() = runTest {
+        enqueueInfoResponse()
+        enqueueAuthResponse(uid = "uid-refused", twoFactor = 0)
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"Code":10408,"Error":"Pending"}"""))
+
+        val result = newOrchestrator().login("u", "p".toCharArray())
+
+        assertEquals(
+            LoginResult.Failed(
+                reason = "key_derivation_failed",
+                uid = "uid-refused",
+                username = "u",
+                detail = "HTTP 400, code 10408, /core/v4/users"
+            ),
+            result
+        )
+        assertNull(secretStore.accessToken())
+    }
+
+    @Test fun key_derivation_refusal_on_the_salts_names_that_endpoint() = runTest {
+        enqueueInfoResponse()
+        enqueueAuthResponse(uid = "uid-refused", twoFactor = 0)
+        enqueueUserResponse(primaryKeyId = "kp-1")
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"Code":10408,"Error":"Pending"}"""))
+
+        val result = newOrchestrator().login("u", "p".toCharArray())
+
+        assertEquals(
+            LoginResult.Failed(
+                reason = "key_derivation_failed",
+                uid = "uid-refused",
+                username = "u",
+                detail = "HTTP 400, code 10408, /core/v4/keys/salts"
+            ),
+            result
+        )
+    }
+
     // --- Two-password mode and the key check at sign-in (issue #65) ---
 
     private fun keyPasswordFor(password: String): String =

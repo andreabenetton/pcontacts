@@ -215,15 +215,18 @@ class SrpLoginOrchestrator(
         clearHalfSession()
         LoginResult.Failed(reason = "key_salt_missing", uid = uid, username = username)
     } catch (t: Throwable) {
-        val code = t.httpStatusCode()
-        logger.error(t) { "key-derivation step failed http=$code" }
+        // Which call Proton refused and how: without it a report cannot be told apart (issue #112).
+        val endpoint = (t as? HttpException)?.response()?.raw()?.request?.url?.encodedPath
+        val detail = answerDetail(t, protonCodeIn(t), endpoint)
+        logger.error(t) { "key-derivation step failed ($detail)" }
         secretStore.setUid(null)
         secretStore.setTokens(null, null)
         session.update(uid = null, accessToken = null)
         LoginResult.Failed(
             reason = "key_derivation_failed",
             uid = uid,
-            username = username
+            username = username,
+            detail = detail
         )
     }
 
@@ -468,22 +471,29 @@ class SrpLoginOrchestrator(
      */
     private fun authFailure(t: Throwable): LoginResult.Failed {
         val httpCode = t.httpStatusCode()
-        // OkHttp hands a suspend call an interceptor's ProtonApiException wrapped in an
-        // IOException ("canceled due to …"): the refusal is the cause, not the connection.
-        val refusal = generateSequence(t) { it.cause }.filterIsInstance<ProtonApiException>().firstOrNull()
-        val protonCode = refusal?.protonCode ?: (t as? HttpException)?.let(::protonCodeOf)
+        val refusal = protonRefusalIn(t)
+        val protonCode = protonCodeIn(t)
         logger.error(t) { "auth call failed http=$httpCode code=$protonCode" }
         return when {
             protonCode == PROTON_PASSWORD_WRONG -> LoginResult.Failed(reason = "auth_failed")
             refusal == null && t is IOException -> LoginResult.Failed(reason = "auth_unreachable")
-            else -> {
-                val detail = listOfNotNull(httpCode?.let { "HTTP $it" }, protonCode?.let { "code $it" })
-                    .joinToString(", ")
-                    .ifEmpty { t.javaClass.simpleName }
-                LoginResult.Failed(reason = "auth_refused", detail = detail)
-            }
+            else -> LoginResult.Failed(reason = "auth_refused", detail = answerDetail(t, protonCode))
         }
     }
+
+    // OkHttp hands a suspend call an interceptor's ProtonApiException wrapped in an
+    // IOException ("canceled due to …"): the refusal is the cause, not the connection.
+    private fun protonRefusalIn(t: Throwable): ProtonApiException? =
+        generateSequence(t) { it.cause }.filterIsInstance<ProtonApiException>().firstOrNull()
+
+    private fun protonCodeIn(t: Throwable): Int? =
+        protonRefusalIn(t)?.protonCode ?: (t as? HttpException)?.let(::protonCodeOf)
+
+    /** Proton's answer for the user to report: HTTP status, Proton `Code`, [endpoint]; failing all, the exception type. */
+    private fun answerDetail(t: Throwable, protonCode: Int?, endpoint: String? = null): String =
+        listOfNotNull(t.httpStatusCode()?.let { "HTTP $it" }, protonCode?.let { "code $it" }, endpoint)
+            .joinToString(", ")
+            .ifEmpty { t.javaClass.simpleName }
 
     /**
      * Fetches User + KeySalts, computes `keyPassword = bcrypt-SHA-512(
