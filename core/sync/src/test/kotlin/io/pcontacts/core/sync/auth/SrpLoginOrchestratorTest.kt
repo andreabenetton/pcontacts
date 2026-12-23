@@ -661,20 +661,32 @@ class SrpLoginOrchestratorTest {
 
     @Test fun auth_422_with_another_code_is_a_refusal_carrying_status_and_code() = runTest {
         enqueueInfoResponse()
+        server.enqueue(MockResponse().setResponseCode(422).setBody("""{"Code":2011,"Error":"Not allowed"}"""))
+
+        val result = newOrchestrator().login("u", "p".toCharArray())
+
+        assertEquals(LoginResult.Failed(reason = "auth_refused", detail = "HTTP 422, code 2011"), result)
+    }
+
+    // Issue #112: [V] 2028 is BANNED (WebClients errors.ts). "Try again in a few minutes" is the
+    // wrong advice for a block, so it is not an ordinary refusal.
+    @Test fun auth_2028_is_a_block_told_apart_from_other_refusals() = runTest {
+        enqueueInfoResponse()
         server.enqueue(MockResponse().setResponseCode(422).setBody("""{"Code":2028,"Error":"Blocked"}"""))
 
         val result = newOrchestrator().login("u", "p".toCharArray())
 
-        assertEquals(LoginResult.Failed(reason = "auth_refused", detail = "HTTP 422, code 2028"), result)
+        assertEquals(LoginResult.Failed(reason = "auth_banned", detail = "HTTP 422, code 2028"), result)
+        assertNull(secretStore.uid())
     }
 
     @Test fun auth_429_is_a_refusal_not_wrong_credentials() = runTest {
         enqueueInfoResponse()
-        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"Code":2028,"Error":"Too many"}"""))
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"Code":2011,"Error":"Too many"}"""))
 
         val result = newOrchestrator().login("u", "p".toCharArray())
 
-        assertEquals(LoginResult.Failed(reason = "auth_refused", detail = "HTTP 429, code 2028"), result)
+        assertEquals(LoginResult.Failed(reason = "auth_refused", detail = "HTTP 429, code 2011"), result)
     }
 
     @Test fun auth_non_success_code_inside_2xx_is_a_refusal_carrying_the_code() = runTest {

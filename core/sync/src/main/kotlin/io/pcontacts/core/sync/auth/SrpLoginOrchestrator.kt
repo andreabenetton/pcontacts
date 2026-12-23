@@ -489,16 +489,20 @@ class SrpLoginOrchestrator(
      * = 8002, WebClients api/auth.ts; loginWithFallback.ts tests `e.data.Code` alone). A lost
      * connection says so; any other refusal carries its HTTP status and Proton code to the
      * user, so it can be reported (issue #81: everything used to read as a wrong password).
+     * A block (`[V]` BANNED = 2028, WebClients errors.ts; `[U]` how long it lasts and whether it
+     * is on the account or the network) is told apart: asking to retry soon is wrong there (#112).
      */
     private fun authFailure(t: Throwable): LoginResult.Failed {
         val httpCode = t.httpStatusCode()
         val refusal = protonRefusalIn(t)
         val protonCode = protonCodeIn(t)
         logger.error(t) { "auth call failed http=$httpCode code=$protonCode" }
+        val detail = answerDetail(t, protonCode)
         return when {
             protonCode == PROTON_PASSWORD_WRONG -> LoginResult.Failed(reason = "auth_failed")
+            protonCode == PROTON_BANNED -> LoginResult.Failed(reason = "auth_banned", detail = detail)
             refusal == null && t is IOException -> LoginResult.Failed(reason = "auth_unreachable")
-            else -> LoginResult.Failed(reason = "auth_refused", detail = answerDetail(t, protonCode))
+            else -> LoginResult.Failed(reason = "auth_refused", detail = detail)
         }
     }
 
@@ -685,6 +689,7 @@ class SrpLoginOrchestrator(
         const val PROTON_SUCCESS_CODE = 1000
         const val PASSWORD_MODE_TWO_PASSWORD = 2
         const val PROTON_PASSWORD_WRONG = 8002
+        const val PROTON_BANNED = 2028
         const val MIN_AUTH_VERSION = 3
 
         // The reason (wrong passphrase, or a protection this build cannot open) goes to the log (#65).
