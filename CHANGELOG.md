@@ -10,6 +10,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Sign-in works the way Proton's current apps do.** pcontacts now opens
+  a session with Proton before it sends the username, and identifies as a
+  current Proton client instead of an old one. Proton no longer lists the
+  pcontacts session as outdated, which had kept the post-quantum
+  encryption opt-in unavailable while pcontacts was signed in. Nobody has
+  to sign in again: a session from an earlier version is listed as current
+  after its next sync. Signing in on an account that already uses
+  post-quantum keys is still not tested; see the known limitations (#112,
+  ADR-0028).
+
 ## [2.6.2] - 2026-12-23
 
 ### Fixed

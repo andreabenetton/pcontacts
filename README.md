@@ -43,7 +43,7 @@ With [Proton Sentinel](https://proton.me/support/proton-sentinel) on, Proton can
 
 ### Post-quantum encryption is not validated on an account yet
 
-Proton's opt-in post-quantum keys (PGP v6) are handled by the same code as the other keys: unlocking such a key and reading, verifying, encrypting and signing contact cards with it is tested against keys and cards made by Proton's own OpenPGP library, on the JVM and on Android. No account that opted in has been tested yet, and one user reports that sign-in stopped working after opting in ([#112](https://github.com/andreabenetton/pcontacts/issues/112)). Proton also lists a pcontacts session as outdated and does not offer the opt-in while one is open; closing that session signs pcontacts out on that phone.
+Proton's opt-in post-quantum keys (PGP v6) are handled by the same code as the other keys: unlocking such a key and reading, verifying, encrypting and signing contact cards with it is tested against keys and cards made by Proton's own OpenPGP library, on the JVM and on Android. No account that opted in has been tested yet, and one user reports that sign-in stopped working after opting in ([#112](https://github.com/andreabenetton/pcontacts/issues/112)). Up to 2.6.2 Proton also lists a pcontacts session as outdated and does not offer the opt-in while one is open; closing that session signs pcontacts out on that phone. The next release signs in the way Proton's current apps do and is no longer listed as outdated.
 
 ### Auto-saved senders sync too
 

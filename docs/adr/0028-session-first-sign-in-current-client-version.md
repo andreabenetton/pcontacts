@@ -64,8 +64,9 @@ device fingerprint is sent: the challenge payload stays empty (`[V]` accepted li
 - The version sent is no longer a frozen value at the top of a legacy window. When Proton stops
   accepting it (Code 5003, already told apart by `AppVersionRejectionInterceptor`), a release
   with a newer value is needed; the daily API canary signs in with the same code and reports it.
-- `[A]` A session signed in before the update keeps working: its tokens are sent with the new
-  version. `[U]` Whether Proton then stops listing it as outdated; a new sign-in does.
+- A session signed in before the update keeps working, and nobody has to sign in again: `[V]` live
+  2026-12-23, a session opened by 2.6.2 synced with the new version and Proton then listed that
+  same session as `PgpV6Capable: true`.
 - `[A]` An account with post-quantum keys signs in: not validated, no such account is at hand.
 
 ## Validation

@@ -104,6 +104,10 @@ So the value and the session-first flow change together: a newer value
 without the session breaks login (the v1.3.0 regression), and the old
 value leaves the session listed as outdated.
 
+`[V]` live 2026-12-23: the flag follows the version a session last used,
+not the one that opened it — a session opened as `3.0.12` was listed as
+`PgpV6Capable: true` after one sync sent as `7.12.14`.
+
 Current value: `android-mail@7.12.14` (set in `ProtonApiConfig`).
 `[U]` The lowest version Proton lists as `PgpV6Capable`.
 
