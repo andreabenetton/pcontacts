@@ -39,7 +39,7 @@
     <string name="login_error_proof_mismatch">La prueba del servidor no coincide. Tu conexión podría estar interceptada.</string>
     <string name="login_error_app_version">Proton ya no acepta esta versión de la app. Actualiza pcontacts.</string>
     <string name="login_error_modulus">No se pudo verificar la identidad de Proton. Tu conexión podría estar interceptada; se detuvo el inicio de sesión.</string>
-    <string name="login_error_key_derivation">Error al iniciar sesión. Vuelve a intentarlo.</string>
+    <string name="login_error_key_derivation">La contraseña fue aceptada, pero el paso siguiente falló (%1$s). Si sigue ocurriendo, informa de este mensaje en lugar de reintentarlo muchas veces.</string>
     <string name="login_error_generic">Error al iniciar sesión. Vuelve a intentarlo.</string>
 
     <!-- Mensajes de error de la autenticación de dos factores -->

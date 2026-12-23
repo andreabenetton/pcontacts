@@ -577,4 +577,35 @@ class LoginViewModelTest {
     @Test fun a_key_without_a_salt_on_the_second_password_step_says_to_sign_in_on_proton_me() {
         assertEquals(R.string.login_error_key_salt, secondPasswordErrorRes("key_salt_missing"))
     }
+
+    // Issue #112: the step after /auth also fails from these two screens; Proton's answer goes with it.
+    @Test fun a_failed_step_after_the_code_keeps_protons_answer_for_the_message() = runTest {
+        val answer = "HTTP 400, code 10408, /core/v4/users"
+        val vm = LoginViewModel(
+            attemptLogin = { _, _ -> LoginResult.TwoFactorRequired(uid = "uid-kd", username = "u") },
+            submitTotp = { _ -> LoginResult.Failed("key_derivation_failed", "uid-kd", "u", detail = answer) },
+            workDispatcher = testDispatcher
+        )
+        vm.login("u", "p".toCharArray())
+        advanceUntilIdle()
+        vm.submitTwoFactor("000000")
+        advanceUntilIdle()
+
+        assertEquals(LoginUiState.TwoFactorFailed("uid-kd", "u", "key_derivation_failed", answer), vm.uiState.value)
+    }
+
+    @Test fun a_failed_step_after_the_second_password_keeps_protons_answer_for_the_message() = runTest {
+        val answer = "HTTP 400, code 10408, /core/v4/users"
+        val vm = secondPasswordVm(
+            submitSecondPassword = { LoginResult.Failed("key_derivation_failed", "uid-2p", "u", detail = answer) }
+        )
+        vm.login("u", "p".toCharArray())
+        advanceUntilIdle()
+        vm.submitSecondPassword("second".toCharArray())
+        advanceUntilIdle()
+
+        val expected = LoginUiState.SecondPasswordFailed("uid-2p", "u", "key_derivation_failed", answer)
+        assertEquals(expected, vm.uiState.value)
+        assertEquals(R.string.login_error_key_derivation, secondPasswordErrorRes("key_derivation_failed"))
+    }
 }

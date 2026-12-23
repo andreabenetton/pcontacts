@@ -39,7 +39,7 @@
     <string name="login_error_proof_mismatch">Доказательство сервера не совпадает. Возможно, ваше подключение перехватывается.</string>
     <string name="login_error_app_version">Эта версия приложения больше не принимается Proton. Обновите pcontacts.</string>
     <string name="login_error_modulus">Не удалось проверить подлинность Proton. Возможно, ваше подключение перехватывается; вход остановлен.</string>
-    <string name="login_error_key_derivation">Не удалось войти. Повторите попытку.</string>
+    <string name="login_error_key_derivation">Пароль принят, но следующий шаг не выполнен (%1$s). Если это повторяется, сообщите нам текст этого сообщения, а не повторяйте попытки много раз.</string>
     <string name="login_error_generic">Не удалось войти. Повторите попытку.</string>
 
     <!-- Сообщения об ошибках двухфакторной аутентификации -->

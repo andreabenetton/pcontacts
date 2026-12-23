@@ -39,7 +39,7 @@
     <string name="login_error_proof_mismatch">服务器证明不匹配。您的连接可能被拦截。</string>
     <string name="login_error_app_version">Proton 已不再接受此应用版本。请更新 pcontacts。</string>
     <string name="login_error_modulus">无法验证 Proton 的身份。您的连接可能被拦截；登录已中止。</string>
-    <string name="login_error_key_derivation">登录失败。请重试。</string>
+    <string name="login_error_key_derivation">密码已被接受，但下一步失败了（%1$s）。如果问题持续出现，请报告此消息，不要反复重试。</string>
     <string name="login_error_generic">登录失败。请重试。</string>
 
     <!-- 双重验证错误信息 -->

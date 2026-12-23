@@ -109,7 +109,8 @@ private fun SecondPasswordStatusView(
             LaunchedEffect(s.verificationUrl) { onHumanVerificationRequired(s.verificationUrl) }
         }
         is LoginUiState.SecondPasswordFailed -> Text(
-            text = stringResource(secondPasswordErrorRes(s.reason)),
+            // Only the key-derivation text has a placeholder; the others ignore the argument.
+            text = stringResource(secondPasswordErrorRes(s.reason), s.detail.orEmpty()),
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium
         )
@@ -124,6 +125,7 @@ internal fun secondPasswordErrorRes(reason: String): Int = when (reason) {
     "no_session" -> R.string.two_factor_error_session_expired
     "verification_rejected" -> R.string.two_factor_error_verification_rejected
     "unexpected_state" -> R.string.two_factor_error_unexpected
+    "key_derivation_failed" -> R.string.login_error_key_derivation
     "key_salt_missing" -> R.string.login_error_key_salt
     else -> R.string.login_error_generic
 }

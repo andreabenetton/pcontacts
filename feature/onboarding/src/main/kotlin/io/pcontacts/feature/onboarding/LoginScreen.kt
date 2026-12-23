@@ -262,19 +262,20 @@ private fun friendlyError(reason: String, detail: String?): String = when (reaso
     "modulus_unsigned",
     "modulus_signature_invalid",
     "modulus_pin_missing" -> stringResource(R.string.login_error_modulus)
-    "key_derivation_failed" -> stringResource(R.string.login_error_key_derivation)
+    "key_derivation_failed" -> stringResource(R.string.login_error_key_derivation, detail.orEmpty())
     "key_unlock_failed" -> stringResource(R.string.login_error_key_unlock)
     "key_salt_missing" -> stringResource(R.string.login_error_key_salt)
     else -> stringResource(R.string.login_error_generic)
 }
 
 @Composable
-internal fun friendlyTotpError(reason: String): String = when (reason) {
+internal fun friendlyTotpError(reason: String, detail: String?): String = when (reason) {
     "two_factor_failed" -> stringResource(R.string.two_factor_error_unreachable)
     "two_factor_rejected" -> stringResource(R.string.two_factor_error_rejected)
     "no_session" -> stringResource(R.string.two_factor_error_session_expired)
     "verification_rejected" -> stringResource(R.string.two_factor_error_verification_rejected)
     "unexpected_state" -> stringResource(R.string.two_factor_error_unexpected)
+    "key_derivation_failed" -> stringResource(R.string.login_error_key_derivation, detail.orEmpty())
     "key_unlock_failed" -> stringResource(R.string.login_error_key_unlock)
     "key_salt_missing" -> stringResource(R.string.login_error_key_salt)
     else -> stringResource(R.string.two_factor_error_generic)

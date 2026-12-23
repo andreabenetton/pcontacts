@@ -39,7 +39,7 @@
     <string name="login_error_proof_mismatch">Server proof mismatch. Your connection may be intercepted.</string>
     <string name="login_error_app_version">This app version is no longer accepted by Proton. Please update pcontacts.</string>
     <string name="login_error_modulus">Couldn\'t verify Proton\'s identity. Your connection may be intercepted; sign-in was stopped.</string>
-    <string name="login_error_key_derivation">Sign-in failed. Please try again.</string>
+    <string name="login_error_key_derivation">The password was accepted, but the next step failed (%1$s). If this keeps happening, please report this message instead of retrying many times.</string>
     <string name="login_error_generic">Sign-in failed. Please try again.</string>
 
     <!-- Two-factor failure messages -->

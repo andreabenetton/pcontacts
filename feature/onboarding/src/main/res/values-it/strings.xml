@@ -39,7 +39,7 @@
     <string name="login_error_proof_mismatch">La prova del server non corrisponde. La tua connessione potrebbe essere intercettata.</string>
     <string name="login_error_app_version">Questa versione dell\'app non è più accettata da Proton. Aggiorna pcontacts.</string>
     <string name="login_error_modulus">Impossibile verificare l\'identità di Proton. La tua connessione potrebbe essere intercettata; accesso interrotto.</string>
-    <string name="login_error_key_derivation">Accesso non riuscito. Riprova.</string>
+    <string name="login_error_key_derivation">La password è stata accettata, ma il passaggio successivo non è riuscito (%1$s). Se continua a succedere, segnala questo messaggio invece di riprovare molte volte.</string>
     <string name="login_error_generic">Accesso non riuscito. Riprova.</string>
 
     <!-- Messaggi di errore a due fattori -->

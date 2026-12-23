@@ -37,12 +37,26 @@ sealed interface LoginUiState {
     data class Success(val uid: String, val username: String) : LoginUiState
     data class TwoFactorRequired(val uid: String, val username: String) : LoginUiState
     data class TwoFactorSubmitting(val uid: String, val username: String) : LoginUiState
-    data class TwoFactorFailed(val uid: String, val username: String, val reason: String) : LoginUiState
+
+    /** [detail] names Proton's answer when the step after the accepted code failed (`key_derivation_failed`). */
+    data class TwoFactorFailed(
+        val uid: String,
+        val username: String,
+        val reason: String,
+        val detail: String? = null
+    ) : LoginUiState
 
     /** The account is in two-password mode: its keys open with the second (mailbox) password. */
     data class SecondPasswordRequired(val uid: String, val username: String) : LoginUiState
     data class SecondPasswordSubmitting(val uid: String, val username: String) : LoginUiState
-    data class SecondPasswordFailed(val uid: String, val username: String, val reason: String) : LoginUiState
+
+    /** [detail] as on [TwoFactorFailed]. */
+    data class SecondPasswordFailed(
+        val uid: String,
+        val username: String,
+        val reason: String,
+        val detail: String? = null
+    ) : LoginUiState
 
     /**
      * Proton demanded a captcha (Code 9001) at `/auth` before issuing

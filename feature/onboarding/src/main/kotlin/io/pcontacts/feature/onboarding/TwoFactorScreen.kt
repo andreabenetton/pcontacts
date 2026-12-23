@@ -202,7 +202,7 @@ private fun TwoFactorStatusView(
             LaunchedEffect(s.verificationUrl) { onHumanVerificationRequired(s.verificationUrl) }
         }
         is LoginUiState.TwoFactorFailed -> Text(
-            text = friendlyTotpError(s.reason),
+            text = friendlyTotpError(s.reason, s.detail),
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium
         )

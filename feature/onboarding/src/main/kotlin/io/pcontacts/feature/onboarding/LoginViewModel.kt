@@ -115,20 +115,20 @@ class LoginViewModel(
         } else {
             LoginUiState.TwoFactorSubmitting(uid, username)
         }
-        val failed = { reason: String ->
+        val failed = { reason: String, detail: String? ->
             if (secondPassword) {
-                LoginUiState.SecondPasswordFailed(uid, username, reason)
+                LoginUiState.SecondPasswordFailed(uid, username, reason, detail)
             } else {
-                LoginUiState.TwoFactorFailed(uid, username, reason)
+                LoginUiState.TwoFactorFailed(uid, username, reason, detail)
             }
         }
         pendingJob = viewModelScope.launch {
             val result = withContext(workDispatcher) { retryKeyDerivation() }
             _uiState.value = when (result) {
                 is LoginResult.Success -> LoginUiState.Success(result.uid, result.username)
-                is LoginResult.Failed -> failed(result.reason)
-                is LoginResult.HumanVerificationRequired -> failed("verification_rejected")
-                is LoginResult.TwoFactorRequired, is LoginResult.SecondPasswordRequired -> failed("unexpected_state")
+                is LoginResult.Failed -> failed(result.reason, result.detail)
+                is LoginResult.HumanVerificationRequired -> failed("verification_rejected", null)
+                is LoginResult.TwoFactorRequired, is LoginResult.SecondPasswordRequired -> failed("unexpected_state", null)
             }
         }
     }
@@ -177,7 +177,8 @@ class LoginViewModel(
             val result = withContext(workDispatcher) { submitTotp(code) }
             _uiState.value = when (result) {
                 is LoginResult.Success -> LoginUiState.Success(result.uid, result.username)
-                is LoginResult.Failed -> LoginUiState.TwoFactorFailed(uid, result.username ?: username, result.reason)
+                is LoginResult.Failed ->
+                    LoginUiState.TwoFactorFailed(uid, result.username ?: username, result.reason, result.detail)
                 is LoginResult.HumanVerificationRequired ->
                     // Proton can re-challenge mid-session. On /auth/2fa: once, open the
                     // WebView and come back for a fresh code; twice, stop. After the code
@@ -216,7 +217,7 @@ class LoginViewModel(
             val result = withContext(workDispatcher) { submitSecondPassword.invoke(password) }
             _uiState.value = when (result) {
                 is LoginResult.Success -> LoginUiState.Success(result.uid, result.username)
-                is LoginResult.Failed -> LoginUiState.SecondPasswordFailed(uid, username, result.reason)
+                is LoginResult.Failed -> LoginUiState.SecondPasswordFailed(uid, username, result.reason, result.detail)
                 is LoginResult.HumanVerificationRequired ->
                     LoginUiState.KeyDerivationHumanVerificationRequired(uid, username, result.verificationUrl)
                 is LoginResult.SecondPasswordRequired -> LoginUiState.SecondPasswordRequired(uid, username)

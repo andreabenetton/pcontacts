@@ -39,7 +39,7 @@
     <string name="login_error_proof_mismatch">Server-Proof stimmt nicht überein. Ihre Verbindung wird möglicherweise abgehört.</string>
     <string name="login_error_app_version">Diese App-Version wird von Proton nicht mehr akzeptiert. Bitte aktualisieren Sie pcontacts.</string>
     <string name="login_error_modulus">Die Identität von Proton konnte nicht überprüft werden. Ihre Verbindung wird möglicherweise abgehört; die Anmeldung wurde abgebrochen.</string>
-    <string name="login_error_key_derivation">Anmeldung fehlgeschlagen. Bitte versuchen Sie es erneut.</string>
+    <string name="login_error_key_derivation">Das Passwort wurde akzeptiert, aber der nächste Schritt ist fehlgeschlagen (%1$s). Wenn das weiterhin passiert, melden Sie bitte diese Meldung, statt es viele Male erneut zu versuchen.</string>
     <string name="login_error_generic">Anmeldung fehlgeschlagen. Bitte versuchen Sie es erneut.</string>
 
     <!-- Fehlermeldungen bei der Zwei-Faktor-Authentifizierung -->
