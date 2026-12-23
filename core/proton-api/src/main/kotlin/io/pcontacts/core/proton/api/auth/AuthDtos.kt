@@ -18,6 +18,19 @@ import kotlinx.serialization.Serializable
  *       keys/salts endpoint. Validated end-to-end (2026-05-24).
  */
 
+/**
+ * Response to `auth/v4/sessions`: the unauthenticated session's UID and access token.
+ *   [V] fields read by WebClients `unAuthenticatedApi.ts` (`init`); live 2026-12-23. The
+ *       `RefreshToken` beside them is not kept: `[V]` the same file refreshes only a session
+ *       that signed in, and replaces an unauthenticated one.
+ */
+@Serializable
+data class SessionResponse(
+    @SerialName("UID") val uid: String,
+    @SerialName("AccessToken") val accessToken: String,
+    @SerialName("Code") val code: Int = 0
+)
+
 @Serializable
 data class InfoRequest(
     @SerialName("Username") val username: String,

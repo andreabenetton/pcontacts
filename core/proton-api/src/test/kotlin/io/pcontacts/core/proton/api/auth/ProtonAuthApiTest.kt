@@ -32,6 +32,37 @@ class ProtonAuthApiTest {
         server.shutdown()
     }
 
+    @Test fun createSession_posts_the_enforce_header_without_credentials_and_parses_the_session() = runTest {
+        server.enqueue(
+            MockResponse().setBody(
+                """
+                {
+                    "Code":1000,
+                    "AccessToken":"unauth-access",
+                    "RefreshToken":"unauth-refresh",
+                    "TokenType":"Bearer",
+                    "Scopes":[],
+                    "UID":"unauth-uid",
+                    "LocalID":0
+                }
+                """.trimIndent()
+            )
+        )
+
+        val response = api.createSession()
+
+        assertEquals("unauth-uid", response.uid)
+        assertEquals("unauth-access", response.accessToken)
+
+        val recorded = server.takeRequest()
+        assertEquals("POST", recorded.method)
+        assertEquals("/auth/v4/sessions", recorded.path)
+        assertEquals("true", recorded.getHeader("x-enforce-unauthsession"))
+        assertEquals(null, recorded.getHeader("x-pm-uid"))
+        assertEquals(null, recorded.getHeader("Authorization"))
+        assertEquals(0L, recorded.bodySize)
+    }
+
     @Test fun getInfo_serializes_request_and_parses_response() = runTest {
         server.enqueue(
             MockResponse().setBody(

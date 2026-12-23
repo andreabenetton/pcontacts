@@ -4,24 +4,25 @@
 package io.pcontacts.core.proton.api.http
 
 import io.pcontacts.core.proton.api.InMemorySession
+import io.pcontacts.core.proton.api.auth.AuthRequest
 import io.pcontacts.core.proton.api.auth.AuthResponse
 import io.pcontacts.core.proton.api.auth.InfoRequest
 import io.pcontacts.core.proton.api.auth.InfoResponse
 import io.pcontacts.core.proton.api.auth.ProtonAuthApi
 import io.pcontacts.core.proton.api.auth.RefreshRequest
 import io.pcontacts.core.proton.api.auth.RefreshResponse
+import io.pcontacts.core.proton.api.auth.SessionResponse
 import io.pcontacts.core.proton.api.auth.TwoFactorRequest
 import io.pcontacts.core.proton.api.auth.TwoFactorResponse
-import io.pcontacts.core.proton.api.auth.AuthRequest
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class TokenRefresherTest {
 
@@ -214,6 +215,7 @@ class TokenRefresherTest {
     }
 
     private open class NoOpAuthApi : ProtonAuthApi {
+        override suspend fun createSession(): SessionResponse = error("not used")
         override suspend fun getInfo(request: InfoRequest): InfoResponse = error("not used")
         override suspend fun auth(request: AuthRequest): AuthResponse = error("not used")
         override suspend fun auth2FA(request: TwoFactorRequest): TwoFactorResponse = error("not used")

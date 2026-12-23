@@ -12,6 +12,7 @@ import io.pcontacts.core.proton.api.auth.InfoResponse
 import io.pcontacts.core.proton.api.auth.ProtonAuthApi
 import io.pcontacts.core.proton.api.auth.RefreshRequest
 import io.pcontacts.core.proton.api.auth.RefreshResponse
+import io.pcontacts.core.proton.api.auth.SessionResponse
 import io.pcontacts.core.proton.api.auth.TwoFactorRequest
 import io.pcontacts.core.proton.api.auth.TwoFactorResponse
 import io.pcontacts.core.storage.InMemorySecretStore
@@ -47,6 +48,7 @@ class LogoutOrchestratorTest {
 
     private class FakeAuthApi(private val revokeFails: Boolean = false) : ProtonAuthApi {
         var revoked = 0
+        override suspend fun createSession(): SessionResponse = error("unused")
         override suspend fun getInfo(request: InfoRequest): InfoResponse = error("unused")
         override suspend fun auth(request: AuthRequest): AuthResponse = error("unused")
         override suspend fun auth2FA(request: TwoFactorRequest): TwoFactorResponse = error("unused")

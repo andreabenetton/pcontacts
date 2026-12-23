@@ -5,6 +5,7 @@ package io.pcontacts.core.proton.api.auth
 
 import retrofit2.http.Body
 import retrofit2.http.DELETE
+import retrofit2.http.Headers
 import retrofit2.http.POST
 
 /**
@@ -14,6 +15,15 @@ import retrofit2.http.POST
  * them is an instant production break.
  */
 interface ProtonAuthApi {
+
+    /**
+     * Opens an unauthenticated session; `auth/info` and `auth` then travel on its UID and
+     * access token (ADR-0028). `[V]` WebClients `createSession`, sent with this header and no
+     * body by `unauthApi/unAuthenticatedApi.ts`; `[V]` live 2026-12-23.
+     */
+    @Headers("x-enforce-unauthsession: true")
+    @POST("auth/v4/sessions")
+    suspend fun createSession(): SessionResponse
 
     @POST("core/v4/auth/info")
     suspend fun getInfo(@Body request: InfoRequest): InfoResponse
