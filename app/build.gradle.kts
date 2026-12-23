@@ -16,6 +16,7 @@ plugins {
 android {
     namespace = "io.pcontacts.app"
     compileSdk = libs.versions.android.compile.sdk.get().toInt()
+    compileSdkMinor = libs.versions.android.compile.minor.get().toInt()
 
     defaultConfig {
         applicationId = "io.pcontacts.app"

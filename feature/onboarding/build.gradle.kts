@@ -9,6 +9,7 @@ plugins {
 android {
     namespace = "io.pcontacts.feature.onboarding"
     compileSdk = libs.versions.android.compile.sdk.get().toInt()
+    compileSdkMinor = libs.versions.android.compile.minor.get().toInt()
 
     defaultConfig {
         minSdk = libs.versions.android.min.sdk.get().toInt()

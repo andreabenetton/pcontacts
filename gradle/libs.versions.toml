@@ -19,6 +19,7 @@ android-lint                 = "32.5.0"
 
 # Android platform
 android-compile-sdk          = "37"
+android-compile-minor        = "1"
 android-target-sdk           = "35"
 android-min-sdk              = "26"
 
