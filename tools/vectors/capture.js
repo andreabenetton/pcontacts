@@ -24,7 +24,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { hash as bcryptHash, encodeBase64 as bcryptEncodeBase64 } from 'bcryptjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -337,13 +337,109 @@ async function captureKeySelection() {
 }
 
 // ---------------------------------------------------------------------------
+// Post-quantum keys, as Proton's web client makes and uses them (issue #112).
+//
+// [V] WebClients `packages/shared/lib/constants.ts` KEYGEN_CONFIGS.PQC is
+//     `{ type: 'pqc', config: { v6Keys: true } }`; `keys/add/addKeysProcess.ts`
+//     addUserKeysProcess uploads the new user key with `Primary: 1`, so it is
+//     the key contacts are then encrypted to and signed with
+//     (`contacts/encrypt.ts` prepareCardsFromVCard, `keys/getPrimaryKey.ts`).
+// [V] @protontech/crypto `src/pmcrypto/openpgp.ts` setConfig, `key/encrypt.js`
+//     (s2kIterationCountByte 96 on export), `message/encrypt.js` and
+//     `message/sign.js` (text messages, detached signatures): mirrored below.
+//
+// These need Proton's OpenPGP.js fork (6.x), which @protontech/crypto carries
+// in its own node_modules; the top-level `openpgp` here is 5.x and has no
+// post-quantum algorithms.
+// ---------------------------------------------------------------------------
+
+async function capturePostQuantum() {
+  const forkPath = path.join(
+    __dirname, 'node_modules', '@protontech', 'crypto', 'node_modules', 'openpgp', 'dist', 'node', 'openpgp.mjs'
+  );
+  if (!fs.existsSync(forkPath)) {
+    throw new Error(`Proton's OpenPGP.js fork not found at ${forkPath}; run npm install`);
+  }
+  const openpgp = await import(pathToFileURL(forkPath).href);
+  const { config, enums } = openpgp;
+  config.s2kIterationCountByte = 255;
+  config.allowInsecureDecryptionWithSigningKeys = true;
+  config.allowInsecureVerificationWithReformattedKeys = true;
+  config.rejectPublicKeyAlgorithms = new Set();
+  config.rejectCurves = new Set();
+  config.minRSABits = 1023;
+  config.ignoreSEIPDv2FeatureFlag = true;
+  config.enableParsingV5Entities = true;
+  config.maxArgon2MemoryExponent = 20;
+
+  // keys/userKeys.ts generateUserKey: the user ID of a user key.
+  const userId = 'not_for_email_use@domain.tld';
+  const passphrase = 'vector-key-password';
+  const { privateKey } = await openpgp.generateKey({
+    userIDs: [{ name: userId, email: userId }],
+    type: 'pqc',
+    config: { v6Keys: true },
+    format: 'object'
+  });
+  const locked = await openpgp.encryptKey({ privateKey, passphrase, config: { s2kIterationCountByte: 96 } });
+  const armoredPrivateKey = locked.armor();
+  const publicKey = privateKey.toPublic();
+  const encryptionKeyId = (await publicKey.getEncryptionKey()).getKeyID().toHex();
+
+  // The encrypted-and-signed card: pmcrypto encryptMessage({ textData, detached: true }).
+  const encryptedText = 'BEGIN:VCARD\r\nVERSION:4.0\r\nTEL;PREF=1:+15550100\r\nNOTE:post-quantum vector\r\nEND:VCARD';
+  const sessionKey = await openpgp.generateSessionKey({ encryptionKeys: [publicKey] });
+  const detached = await openpgp.sign({
+    message: await openpgp.createMessage({ text: encryptedText }),
+    signingKeys: [privateKey],
+    format: 'binary',
+    detached: true
+  });
+  const armoredMessage = await openpgp.encrypt({
+    message: await openpgp.createMessage({ text: encryptedText }),
+    encryptionKeys: [publicKey],
+    sessionKey,
+    format: 'armored'
+  });
+
+  // The signed card: pmcrypto signMessage({ textData, stripTrailingSpaces: true, detached: true }).
+  // The line ending in a space is what stripTrailingSpaces is for.
+  const signedText = 'BEGIN:VCARD\r\nVERSION:4.0\r\nFN;PREF=1:Vector Person \r\nUID:proton-web-vector\r\nEND:VCARD';
+  const stripped = signedText.split('\n').map((line) => line.replace(/[ \t\r]+$/, '')).join('\n');
+  const armoredSignedSignature = await openpgp.sign({
+    message: await openpgp.createMessage({ text: stripped }),
+    signingKeys: [privateKey],
+    detached: true,
+    format: 'armored'
+  });
+
+  return [{
+    label: 'post-quantum-user-key-contact-cards',
+    operation: 'contactCards',
+    plaintext: encryptedText,
+    passphrase,
+    armoredPrivateKey,
+    keyDescription: `v${publicKey.keyPacket.version} algorithm ${enums.write(enums.publicKey, publicKey.keyPacket.algorithm)}`,
+    encryptionKeyId,
+    armoredMessage,
+    armoredDetachedSignature: openpgp.armor(enums.armor.signature, detached),
+    signedText,
+    armoredSignedSignature,
+  }];
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
 try {
   const keyPasswordVectors = await captureKeyPassword();
   const srpVectors = await captureSrp();
-  const openPgpVectors = [...await captureOpenPgp(), ...await captureKeySelection()];
+  const openPgpVectors = [
+    ...await captureOpenPgp(),
+    ...await captureKeySelection(),
+    ...await capturePostQuantum(),
+  ];
 
   const out = {
     generatedAt: new Date().toISOString(),

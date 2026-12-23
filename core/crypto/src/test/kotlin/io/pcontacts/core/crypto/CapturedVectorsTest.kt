@@ -104,12 +104,14 @@ class CapturedVectorsTest {
         // Import the OpenPGP.js-generated key via BouncyCastle.
         // The public key is extracted from the secret key ring — we don't
         // need to parse armoredPublicKey separately.
-        val unlocked = BouncyCastleKeyUnlock.unlock(armoredPrivateKey, CharArray(0))
+        val passphrase = entry.jsonString("passphrase").orEmpty()
+        val unlocked = BouncyCastleKeyUnlock.unlock(armoredPrivateKey, passphrase.toCharArray())
 
         when (operation) {
             "signDetached" -> verifySignDetached(service, label, plaintext, entry, unlocked)
             "encryptAndSignDetached" -> verifyEncryptAndSignDetached(service, label, plaintext, entry, unlocked)
             "decryptAndVerifyInline" -> verifyDecryptAndVerifyInline(service, label, plaintext, entry, unlocked)
+            "contactCards" -> verifyContactCards(service, label, plaintext, entry, unlocked)
             // The key a message to this ring is encrypted to, or none: OpenPGP.js's answer (review 2026-11-18, R3).
             "selectEncryptionKey" -> assertEquals(
                 "openPgp vector '$label': the encryption key should be the one OpenPGP.js chose",
@@ -194,6 +196,62 @@ class CapturedVectorsTest {
             VerificationStatus.SIGNED_AND_VALID,
             result.verificationStatus
         )
+    }
+
+    /**
+     * A user key and the two signed cards of a contact, as Proton's web client makes them: the
+     * key opens with its passphrase, the cards read and verify, and what this code makes with the
+     * same key reads back. The vector is a post-quantum (v6) user key, the primary one after the
+     * opt-in `[V]` (issue #112); see `tools/vectors/capture.js` capturePostQuantum.
+     */
+    private fun verifyContactCards(
+        service: BouncyCastleOpenPgpService,
+        label: String,
+        plaintext: String,
+        entry: String,
+        unlocked: UnlockedKey,
+    ) {
+        fun same(what: String, expected: Any?, actual: Any?) {
+            assertEquals("openPgp vector '$label': $what", expected, actual)
+        }
+        fun text(field: String) = unescapeJson(entry.jsonStringRaw(field)!!)
+        val valid = VerificationStatus.SIGNED_AND_VALID
+        val verifiers = listOf(unlocked.public)
+        val encryptionKeyIds = unlocked.encryptionPublicKeys.joinToString { "%016x".format(it.raw.keyID) }
+        same("key kind", text("keyDescription"), unlocked.public.description)
+        same("the encryption key OpenPGP.js chose", text("encryptionKeyId"), encryptionKeyIds)
+
+        // The encrypted card and its detached signature, made by OpenPGP.js.
+        val card = plaintext.toByteArray(Charsets.UTF_8)
+        val theirs = service.decryptAndVerify(
+            armoredMessage = text("armoredMessage"),
+            detachedSignature = text("armoredDetachedSignature"),
+            decryptionKeys = unlocked.allPrivateKeys,
+            verificationKeys = verifiers
+        )
+        assertArrayEquals("openPgp vector '$label': decrypted card", card, theirs.plaintext)
+        same("card signature", valid, theirs.verificationStatus)
+
+        // The signed card: a text signature over the card with trailing spaces stripped.
+        val signed = text("signedText").toByteArray(Charsets.UTF_8)
+        fun verifySigned(data: ByteArray, signature: String) =
+            service.verifyDetached(data, signature, verifiers, canonicalText = true, stripTrailingSpaces = true)
+        same("signed card", valid, verifySigned(signed, text("armoredSignedSignature")))
+        val altered = verifySigned(signed + 'X'.code.toByte(), text("armoredSignedSignature"))
+        same("an altered signed card must not verify", VerificationStatus.SIGNED_INVALID, altered)
+
+        // What this code makes with the same key reads back and verifies.
+        val ours = service.encryptAndSignDetached(card, unlocked.encryptionPublicKeys, unlocked.private)
+        val readBack = service.decryptAndVerify(
+            armoredMessage = ours.armoredMessage,
+            detachedSignature = ours.armoredDetachedSignature,
+            decryptionKeys = unlocked.allPrivateKeys,
+            verificationKeys = verifiers
+        )
+        assertArrayEquals("openPgp vector '$label': our card read back", card, readBack.plaintext)
+        same("our card signature", valid, readBack.verificationStatus)
+        val ourSigned = service.signDetached(signed, unlocked.private, canonicalText = true, stripTrailingSpaces = true)
+        same("our signed card", valid, verifySigned(signed, ourSigned))
     }
 
     private fun verifyEncryptAndSignDetached(
