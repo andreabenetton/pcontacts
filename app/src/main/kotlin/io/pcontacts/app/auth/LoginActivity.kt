@@ -158,10 +158,10 @@ class LoginActivity : ComponentActivity() {
 
     private fun launchHumanVerification(url: String?) {
         if (url == null) {
-            // [U] 9001 without a captcha Details block — recovery-email / SMS
-            // / device-verification path. Without a captcha URL we can't
-            // drive the flow in-app; reset so the user can retry after
-            // verifying on Proton's web UI in their own browser.
+            // [U] A 9001 that names no verification method at all, or a stale
+            // captcha token (Code 12087): nothing to show, reset so the next
+            // tap starts over. A 9001 offering only methods this app cannot
+            // answer never gets here — it is a failure with its own message.
             viewModel.reset()
             return
         }
