@@ -26,6 +26,7 @@ import io.pcontacts.core.proton.api.auth.TwoFactorRequest
 import io.pcontacts.core.proton.api.http.HumanVerificationRequiredException
 import io.pcontacts.core.proton.api.http.ProtonApiException
 import io.pcontacts.core.proton.api.httpStatusCode
+import io.pcontacts.core.proton.api.users.KeySaltDto
 import io.pcontacts.core.proton.api.users.ProtonUsersApi
 import io.pcontacts.core.proton.api.users.UserDto
 import io.pcontacts.core.proton.api.users.UserKeyDto
@@ -212,7 +213,7 @@ class SrpLoginOrchestrator(
     } catch (t: Throwable) {
         // Which call Proton refused and how: without it a report cannot be told apart (issue #112).
         val endpoint = (t as? HttpException)?.response()?.raw()?.request?.url?.encodedPath
-        val detail = answerDetail(t, protonCodeIn(t), endpoint)
+        val detail = (t as? UnusableKeyListException)?.detail ?: answerDetail(t, protonCodeIn(t), endpoint)
         logger.error(t) { "key-derivation step failed ($detail)" }
         secretStore.setUid(null)
         secretStore.setTokens(null, null)
@@ -533,15 +534,8 @@ class SrpLoginOrchestrator(
     private suspend fun deriveAndPersistKeyPassword(password: CharArray) {
         val user = usersApi.getUser().user
         val primary = user.keys.firstOrNull { it.primary == 1 && it.active == 1 }
-            ?: error("no active primary key in /users")
-
-        val saltDto = usersApi.getKeySalts().keySalts
-            .firstOrNull { it.keyId == primary.id }
-            ?: error("no /keys/salts entry for primary key id (hash-redacted)")
-        // [V] loginHelper.handleUnlockKey opens a key without a salt ("old auth versions") with the
-        // password itself; stored, that would be the user's password. Fail closed: signing in once
-        // on proton.me upgrades such keys (loginActions.handleKeyUpgrade). Threat model §1.
-        val saltB64 = saltDto.keySalt ?: throw KeySaltMissingException()
+            ?: throw UnusableKeyListException("no active primary key among ${user.keys.size} user keys")
+        val saltB64 = saltOf(primary, usersApi.getKeySalts().keySalts)
         val keyPassword = ComputeKeyPassword.derive(password, saltB64)
         val keyPasswordChars = keyPassword.toCharArray()
         try {
@@ -684,6 +678,12 @@ class SrpLoginOrchestrator(
 
     private class KeySaltMissingException : Exception()
 
+    /**
+     * Proton's answers were accepted but do not hold what sign-in needs. [detail] is shown and
+     * logged, so a report says which (issue #112): counts only, nothing from the account.
+     */
+    private class UnusableKeyListException(val detail: String) : Exception(detail)
+
     private companion object {
         const val TWO_FACTOR_TOTP_BIT = 1
         const val PROTON_SUCCESS_CODE = 1000
@@ -691,6 +691,16 @@ class SrpLoginOrchestrator(
         const val PROTON_PASSWORD_WRONG = 8002
         const val PROTON_BANNED = 2028
         const val MIN_AUTH_VERSION = 3
+
+        /** The salt of [primary] among [salts], or why sign-in cannot go on without it. */
+        fun saltOf(primary: UserKeyDto, salts: List<KeySaltDto>): String {
+            val saltDto = salts.firstOrNull { it.keyId == primary.id }
+                ?: throw UnusableKeyListException("no salt entry for the primary key among ${salts.size}")
+            // [V] loginHelper.handleUnlockKey opens a key without a salt ("old auth versions") with the
+            // password itself; stored, that would be the user's password. Fail closed: signing in once
+            // on proton.me upgrades such keys (loginActions.handleKeyUpgrade). Threat model §1.
+            return saltDto.keySalt ?: throw KeySaltMissingException()
+        }
 
         // The reason (wrong passphrase, or a protection this build cannot open) goes to the log (#65).
         fun opensWithBouncyCastle(armoredKey: String, keyPassword: CharArray, logger: Logger): Boolean = try {

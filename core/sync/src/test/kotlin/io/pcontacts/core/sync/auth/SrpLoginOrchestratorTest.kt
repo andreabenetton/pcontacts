@@ -853,6 +853,41 @@ class SrpLoginOrchestratorTest {
         assertNull(secretStore.accessToken())
     }
 
+    @Test fun a_user_without_an_active_primary_key_fails_saying_so() = runTest {
+        enqueueInfoResponse()
+        enqueueAuthResponse(uid = "uid-nokey", twoFactor = 0)
+        server.enqueue(MockResponse().setBody("""{"Code":1000,"User":{"ID":"user-1","Keys":[]}}"""))
+
+        val result = newOrchestrator().login("u", "p".toCharArray())
+
+        val expected = LoginResult.Failed(
+            reason = "key_derivation_failed",
+            uid = "uid-nokey",
+            username = "u",
+            detail = "no active primary key among 0 user keys"
+        )
+        assertEquals(expected, result)
+        assertNull(secretStore.accessToken())
+    }
+
+    @Test fun a_primary_key_without_a_salt_entry_fails_saying_so() = runTest {
+        enqueueInfoResponse()
+        enqueueAuthResponse(uid = "uid-nosalt", twoFactor = 0)
+        enqueueUserResponse(primaryKeyId = "kp-1")
+        enqueueKeySaltsResponse(primaryKeyId = "another-key", saltB64 = "c29tZXNhbHQ=")
+
+        val result = newOrchestrator().login("u", "p".toCharArray())
+
+        val expected = LoginResult.Failed(
+            reason = "key_derivation_failed",
+            uid = "uid-nosalt",
+            username = "u",
+            detail = "no salt entry for the primary key among 1"
+        )
+        assertEquals(expected, result)
+        assertNull(secretStore.accessToken())
+    }
+
     @Test fun key_derivation_refusal_on_the_salts_names_that_endpoint() = runTest {
         enqueueInfoResponse()
         enqueueAuthResponse(uid = "uid-refused", twoFactor = 0)

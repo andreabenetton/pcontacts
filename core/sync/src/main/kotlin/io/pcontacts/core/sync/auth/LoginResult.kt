@@ -63,7 +63,8 @@ sealed interface LoginResult {
     /**
      * [detail] is set for `auth_refused`, `auth_banned` and `key_derivation_failed`: Proton's HTTP status and
      * `Code` (or the exception type when there is neither), for the latter also the endpoint,
-     * shown to the user so a report can name them (issues #81, #112). For
+     * shown to the user so a report can name them (issues #81, #112). When Proton's key lists
+     * lack what sign-in needs, `key_derivation_failed` says which instead. For
      * `verification_unsupported` it lists the verification methods Proton offered, none of which
      * this app can answer.
      */
