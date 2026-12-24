@@ -51,13 +51,26 @@ directly via `adb install`.
      -PRELEASE_KEY_PASSWORD=<password>
    ```
 
-3. Build:
+   Flags on the command line show in the process list and in the shell history; prefer the
+   properties file on a machine anyone else can log in to.
+
+3. Keep the keystore and the passwords readable by you alone:
+
+   ```bash
+   chmod 600 release.keystore ~/.gradle/gradle.properties
+   ```
+
+   `keytool` and an editor both create them readable by every user of the machine. Keep an
+   offline copy of the keystore: the signing key cannot be replaced, and without it no update
+   installs over an existing one.
+
+4. Build:
 
    ```bash
    ./gradlew :app:assembleRelease
    ```
 
-4. The signed APK lands in `app/build/outputs/apk/release/`.
+5. The signed APK lands in `app/build/outputs/apk/release/`.
 
 When no signing properties are set, `assembleRelease` still succeeds
 and produces an unsigned APK. This is the expected path in CI for
