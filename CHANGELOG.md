@@ -51,6 +51,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sync failed, and so did every sync after it. The step is now done in
   parts. The lists of unverified and unsigned contacts had the same
   limit and came up empty beyond it; they are read in parts too.
+- **A sign-out interrupted by a screen rotation no longer leaves the
+  account half signed out.** Rotating the phone, or anything else that
+  rebuilt the screen during "Sign out", stopped the sign-out where it
+  was: the account could stay with sync switched off for good, or stay
+  listed with its session already wiped. A sign-out that has begun now
+  finishes.
 - **"Add account" in Android's settings no longer signs you out.** With
   pcontacts signed in, adding a second Proton Contacts account there
   opened the sign-in form; going back from it wiped the session of the

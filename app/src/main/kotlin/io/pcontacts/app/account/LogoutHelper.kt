@@ -23,6 +23,9 @@ import io.pcontacts.core.sync.AuthBootstrap
 import io.pcontacts.core.sync.auth.LogoutResult
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -38,6 +41,15 @@ import kotlinx.coroutines.withContext
  * rows or a refreshed token back after the wipe. If the run has not
  * ended within [syncStopTimeoutMillis] the sign-out is given up with
  * [LOGOUT_ERR_SYNC_RUNNING], nothing wiped, so the user can retry.
+ *
+ * A sign-out that has begun is not cancelled with its caller (review
+ * 2026-12-24). The Settings screen runs it in a scope that ends with
+ * the activity, so a rotation or a theme change during a sign-out
+ * stopped it wherever it was: with the account switched off for sync
+ * and never switched on again, or with the secrets wiped and the
+ * account still there. Now it finishes, one sign-out at a time; a
+ * second one, started from the screen that replaced the first, finds
+ * the account gone and reports success.
  *
  * Holds the ContentProviderClient open only for the duration of
  * the call so we don't leak the provider connection.
@@ -56,17 +68,26 @@ class LogoutHelper(
         // of returning null; check first so callers see the one exception they handle.
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS)
         if (granted != PackageManager.PERMISSION_GRANTED) throw MissingContactsPermissionException()
+        // From here the sign-out runs to its end, whatever becomes of the caller.
+        withContext(NonCancellable) { signOutLock.withLock { signOutToTheEnd(account) } }
+    }
+
+    private suspend fun signOutToTheEnd(account: Account): LogoutResult {
+        // An earlier sign-out that outlived its screen has finished meanwhile: nothing left to do.
+        if (account !in AccountManager.get(context).getAccountsByType(PROTON_ACCOUNT_TYPE)) {
+            return LogoutResult(contactsDeleted = 0, androidAccountRemoved = true, errors = emptyList())
+        }
         val provider = context.contentResolver.acquireContentProviderClient(ContactsContract.AUTHORITY)
             ?: throw MissingContactsPermissionException()
         try {
             cancelAutoSync(account)
-            if (!SyncRunGate.awaitIdle(syncStopTimeoutMillis)) return@withContext syncStillRunning(account)
+            if (!SyncRunGate.awaitIdle(syncStopTimeoutMillis)) return syncStillRunning(account)
             val orchestrator = AuthBootstrap.createLogoutOrchestrator(
                 context = context,
                 provider = provider,
                 removeAndroidAccount = ::removeAccountBlocking
             )
-            orchestrator.logout(account)
+            return orchestrator.logout(account)
         } finally {
             // releaseUnstableContentProviderClient is API 24+; the unstable
             // variant doesn't kill our process if the provider dies, which
@@ -107,6 +128,7 @@ class LogoutHelper(
     }
 
     companion object {
+        private val signOutLock = Mutex()
         const val LOGOUT_ERR_SYNC_RUNNING = "sync_still_running"
         private const val SYNC_STOP_TIMEOUT_MILLIS = 10_000L
     }

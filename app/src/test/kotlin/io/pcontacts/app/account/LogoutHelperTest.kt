@@ -5,6 +5,7 @@ package io.pcontacts.app.account
 
 import android.Manifest
 import android.accounts.Account
+import android.accounts.AccountManager
 import android.app.Application
 import android.content.ContentResolver
 import android.provider.ContactsContract
@@ -14,6 +15,7 @@ import io.pcontacts.app.sync.SyncRunGate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -57,7 +59,7 @@ class LogoutHelperTest {
             .get()
         shadowOf(app).grantPermissions(Manifest.permission.WRITE_CONTACTS)
         val helper = LogoutHelper(app, ioDispatcher = Dispatchers.Unconfined, syncStopTimeoutMillis = 50)
-        val account = Account("user@proton.me", PROTON_ACCOUNT_TYPE)
+        val account = signedInAccount()
         val runEnds = CompletableDeferred<Unit>()
         val run = launch(start = CoroutineStart.UNDISPATCHED) { SyncRunGate.track { runEnds.await() } }
 
@@ -69,5 +71,43 @@ class LogoutHelperTest {
         assertEquals(false, result.androidAccountRemoved)
         assertEquals(0, provider.deletes)
         assertEquals(1, ContentResolver.getIsSyncable(account, ContactsContract.AUTHORITY))
+    }
+
+    /**
+     * Review 2026-12-24: the Settings screen cancels its work when the activity is recreated. A
+     * sign-out cancelled while it waited for a sync to stop left the account switched off for
+     * sync for good. A sign-out that has begun now runs to its end; here that end is giving up
+     * under a sync that does not stop, with the account able to sync again.
+     */
+    @Test fun a_sign_out_whose_screen_goes_away_still_ends_and_leaves_the_account_able_to_sync() = runBlocking {
+        Robolectric.buildContentProvider(RecordingProvider::class.java).create(ContactsContract.AUTHORITY)
+        shadowOf(app).grantPermissions(Manifest.permission.WRITE_CONTACTS)
+        val helper = LogoutHelper(app, ioDispatcher = Dispatchers.Unconfined, syncStopTimeoutMillis = 200)
+        val account = signedInAccount()
+        val runEnds = CompletableDeferred<Unit>()
+        val run = launch(start = CoroutineStart.UNDISPATCHED) { SyncRunGate.track { runEnds.await() } }
+        val signOut = launch(start = CoroutineStart.UNDISPATCHED) { helper.signOut(account) }
+        val whileWaiting = ContentResolver.getIsSyncable(account, ContactsContract.AUTHORITY)
+
+        signOut.cancelAndJoin()
+
+        assertEquals("off while the sign-out waits", 0, whileWaiting)
+        runEnds.complete(Unit)
+        run.join()
+        assertEquals(1, ContentResolver.getIsSyncable(account, ContactsContract.AUTHORITY))
+    }
+
+    @Test fun a_second_sign_out_after_the_account_is_gone_reports_success() = runBlocking {
+        shadowOf(app).grantPermissions(Manifest.permission.WRITE_CONTACTS)
+        val helper = LogoutHelper(app, ioDispatcher = Dispatchers.Unconfined)
+
+        val result = helper.signOut(Account("user@proton.me", PROTON_ACCOUNT_TYPE))
+
+        assertEquals(true, result.successful)
+        assertEquals(true, result.androidAccountRemoved)
+    }
+
+    private fun signedInAccount() = Account("user@proton.me", PROTON_ACCOUNT_TYPE).also {
+        AccountManager.get(app).addAccountExplicitly(it, null, null)
     }
 }
