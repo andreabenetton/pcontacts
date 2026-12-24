@@ -7,7 +7,9 @@ package io.pcontacts.core.logging
  * Pure-function redactor applied to every rendered log message before the
  * sink sees it. Covers the patterns ADR-0015 enumerates: bearer tokens,
  * JSON fields named like Proton secrets, common credential keywords with
- * trailing values, and inline PGP armored blocks.
+ * trailing values, inline PGP armored blocks, and email addresses (the
+ * account's name, or a contact's address in a message that should not have
+ * carried it).
  *
  * Throwables are reduced to a class name + first in-project stack frame.
  * Exception messages are NEVER surfaced — they too often carry payload bytes.
@@ -34,12 +36,16 @@ object Redactor {
         "-----BEGIN PGP [A-Z ]+-----[\\s\\S]*?-----END PGP [A-Z ]+-----"
     )
 
+    // The last label needs a letter: "android-mail@7.12.14", a client version, is not an address.
+    private val emailPattern = Regex("[A-Za-z0-9._%+\\-]+@[A-Za-z0-9\\-]+(?:\\.[A-Za-z0-9\\-]+)*\\.[A-Za-z]{2,}")
+
     fun redact(message: String): String {
         var out = message
         out = bearerPattern.replace(out) { it.groupValues[1] + "<redacted>" }
         out = jsonFieldPattern.replace(out) { it.groupValues[1] + "\"<redacted>\"" }
         out = keywordPattern.replace(out) { it.groupValues[1] + "<redacted>" }
         out = pgpBlockPattern.replace(out, "<redacted pgp block>")
+        out = emailPattern.replace(out, "<email>")
         return out
     }
 

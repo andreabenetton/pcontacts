@@ -1,6 +1,6 @@
 # ADR-0015: No telemetry, no Google Services, no proprietary dependencies
 
-- **Status:** Accepted (amended 2026-09-22 — ADR-0025 carves out one opt-in network path, off by default, to `api.osv.dev` for the runtime advisory check; everything else stands; amended 2026-12-24 — the Lint rules reach every module; three statements of the Decision as they stand)
+- **Status:** Accepted (amended 2026-09-22 — ADR-0025 carves out one opt-in network path, off by default, to `api.osv.dev` for the runtime advisory check; everything else stands; amended 2026-12-24 — the Lint rules reach every module; three statements of the Decision as they stand; identifiers leave the log)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 - **Related:** ADR-0001, ADR-0003, ADR-0007, ADR-0009
@@ -119,3 +119,16 @@ are in `build.yml` and `release.yml` now.
 **The log sink is process-wide.** `:core:logging` holds one sink that the app installs at start
 (`ProcessLogSink`, `AndroidLogcatSink`), so that modules built without a logger still reach the
 log. Every record passes the redactor before the sink, as before.
+
+## Amendment (2026-12-24, third): identifiers leave the log
+
+The log carried no contact content, but it did carry who the user is: the sync-start lines wrote
+the account's name (an email address), one line wrote Proton contact ids, and the key-unlock
+lines wrote Proton key ids (second review of 2.7.0, 2026-12-24). Logs are what users paste into
+public issues.
+
+- A log line names an account, a contact or a key by a tag (`accountTag=`, `idTag=`, `keyTag=`:
+  the value's `hashCode`), which lets lines be matched without writing the value.
+- `Redactor` replaces anything shaped like an email address with `<email>` in every message, so
+  an address that reaches a log line by another road is not written either. A client version
+  such as `android-mail@7.12.14` is not an address and stays.

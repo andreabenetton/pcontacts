@@ -51,6 +51,18 @@ class RedactorTest {
         assertFalse(out.contains("hQEMA8aZ"))
     }
 
+    @Test fun redacts_email_addresses() {
+        // Review 2026-12-24 (L1): the account's name went into the log as written.
+        val out = Redactor.redact("sync start account=Alice.Example+tag@proton.me authority=com.android.contacts")
+        assertEquals("sync start account=<email> authority=com.android.contacts", out)
+        assertEquals("row of <email>, <email>", Redactor.redact("row of bob@example.co.uk, carol@pm.me"))
+    }
+
+    @Test fun a_client_version_is_not_an_email_address() {
+        val version = "x-pm-appversion android-mail@7.12.14 refused"
+        assertEquals(version, Redactor.redact(version))
+    }
+
     @Test fun preserves_safe_content() {
         val safe = "sync completed contacts=42 elapsed=350ms"
         assertEquals(safe, Redactor.redact(safe))
