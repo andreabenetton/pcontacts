@@ -139,6 +139,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A sign-in answer from Proton that cannot be decoded, or a failure to
   store the session on the phone, shows "Sign-in failed" where it used to
   close the app.
+- **One unreadable address key no longer stops the sync.** An address
+  key whose token signature could not be parsed ended the whole run;
+  that key is now skipped like any other key that fails its check.
 
 ### Internal
 

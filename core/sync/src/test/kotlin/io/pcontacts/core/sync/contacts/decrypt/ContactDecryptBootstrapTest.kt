@@ -552,6 +552,12 @@ class ContactDecryptBootstrapTest {
         assertEquals(false, verifiedFlagWithAddressKeySignature { _, _ -> null })
     }
 
+    @Test fun address_key_whose_token_signature_does_not_parse_is_skipped_and_the_run_goes_on() = runTest {
+        // Review 2026-12-24: the parse error left the unlock uncaught and ended the whole run.
+        val broken = "-----BEGIN PGP SIGNATURE-----\n\n/////w==\n-----END PGP SIGNATURE-----\n"
+        assertEquals(false, verifiedFlagWithAddressKeySignature { _, _ -> broken })
+    }
+
     @Test fun address_key_whose_token_is_signed_by_a_foreign_key_is_skipped() = runTest {
         val (_, foreignUnlocked) = TestKeys.armoredAndUnlocked("foreign-P4ss".toCharArray())
         val verified = verifiedFlagWithAddressKeySignature { _, token ->

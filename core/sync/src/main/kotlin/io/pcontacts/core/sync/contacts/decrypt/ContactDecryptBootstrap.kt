@@ -308,13 +308,7 @@ object ContactDecryptBootstrap {
         // [U] Proton signs the Token as a detached signature over the token
         // text; a hex token has no line endings, so text and binary
         // canonicalisation agree. Anything but SIGNED_AND_VALID fails closed.
-        val status = openPgp.verifyDetached(
-            plaintext = tokenPlaintext,
-            armoredSignature = signature,
-            verificationKeys = userKeys.map { it.public },
-            canonicalText = false,
-            stripTrailingSpaces = false
-        )
+        val status = tokenSignatureStatus(tokenPlaintext, signature, userKeys, openPgp, logger)
         if (status != VerificationStatus.SIGNED_AND_VALID) {
             tokenPlaintext.fill(0)
             logger.warn { "skipped address key ${ak.id}: token signature $status" }
@@ -338,4 +332,26 @@ object ContactDecryptBootstrap {
             tokenPlaintext.fill(0)
         }
     }
+}
+
+/** A signature that does not parse throws; that is one more key to skip, not the end of the run. */
+private fun tokenSignatureStatus(
+    tokenPlaintext: ByteArray,
+    signature: String,
+    userKeys: List<UnlockedKey>,
+    openPgp: OpenPgpService,
+    logger: Logger
+): VerificationStatus = try {
+    openPgp.verifyDetached(
+        plaintext = tokenPlaintext,
+        armoredSignature = signature,
+        verificationKeys = userKeys.map { it.public },
+        canonicalText = false,
+        stripTrailingSpaces = false
+    )
+} catch (e: CancellationException) {
+    throw e
+} catch (t: Throwable) {
+    logger.warn(t) { "address key token signature unreadable (${t.javaClass.simpleName})" }
+    VerificationStatus.SIGNED_INVALID
 }
