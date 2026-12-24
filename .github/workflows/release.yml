@@ -95,6 +95,8 @@ jobs:
             :core:crypto:test \
             :core:proton-api:test \
             :core:proton-contacts:test \
+            :core:advisories:test \
+            :core:logging:test \
             :core:storage:test \
             :core:contacts-writer:test \
             :core:sync:test \
@@ -104,6 +106,7 @@ jobs:
             detekt \
             :app:lintDebug \
             checkForbiddenDependencies \
+            checkNoServerExport \
             :app:checkLicense
 
       - name: Decode keystore

@@ -178,11 +178,14 @@ the tagged commit and the published release APK.
           :core:contacts-writer:test \
           :tools:lint:test
 
-# Android lint on the debug build:
+# Android lint on the debug build; it checks every module, the project's own rules included:
 ./gradlew :app:lintDebug
 
 # ADR-0015 forbidden-dependency check:
 ./gradlew checkForbiddenDependencies
+
+# ADR-0007 check that no source file names the server-side export endpoint:
+./gradlew checkNoServerExport
 
 # Instrumented tests (requires connected device or emulator):
 ./gradlew :core:contacts-writer:connectedDebugAndroidTest \

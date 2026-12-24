@@ -1,6 +1,6 @@
 # ADR-0007: Decrypt client-side only — never use the server-side export endpoint
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-24)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 - **Related:** ADR-0002, ADR-0009
@@ -47,3 +47,12 @@ The decrypted vCard byte stream:
 
 - Static check: a CI job greps the codebase for the string `"contacts/v4/contacts/export"` and fails the build if found in any file outside this ADR.
 - Code review: any PR that adds an `/export` reference is automatically blocked by the static check above.
+
+## Amendment (2026-12-24): the static check exists
+
+§Validation names a CI job that greps for the export endpoint. The review of 2026-12-24 found
+that no such job had ever been written. It is now the Gradle task `checkNoServerExport` (root
+`build.gradle.kts`), run by `build.yml` on every push and by `release.yml` before a release is
+built. It fails when the endpoint's path appears in a Kotlin, Java, XML or JSON file under any
+module's `src/` directory, tests included. Documents (this ADR, the project instructions, the
+changelog) may name it; nothing that is compiled or packaged may.

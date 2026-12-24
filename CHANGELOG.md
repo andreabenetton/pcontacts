@@ -86,6 +86,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   address whose service name cannot be written is left out and the rest
   of the change goes through.
 
+### Internal
+
+- **Three build checks the project relied on now exist.** The rule against
+  logging outside the logging module was enforced in the app module only;
+  it now covers every module, the cryptography and API modules included. A
+  rule against opening a preferences file outside the storage module, and
+  a check that no source file names Proton's server-side export endpoint,
+  had been described in the project's rules but never written; both run on
+  every push. Two modules' unit tests were missing from the CI run and
+  have been added.
+
 ## [2.7.0] - 2026-12-24
 
 ### Changed

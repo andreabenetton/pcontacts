@@ -48,6 +48,8 @@ jobs:
             :core:crypto:test \
             :core:proton-api:test \
             :core:proton-contacts:test \
+            :core:advisories:test \
+            :core:logging:test \
             :core:storage:test \
             :core:contacts-writer:test \
             :core:sync:test \
@@ -111,6 +113,11 @@ jobs:
         # Fails if any module's release classpath pulls in Google Play
         # Services, Firebase, analytics SDKs, etc.
         run: ./gradlew --no-daemon --stacktrace checkForbiddenDependencies
+
+      - name: ADR-0007 no-server-export check
+        # Fails if the contacts export endpoint appears in any source file:
+        # contacts are decrypted on the device, never exported by the server.
+        run: ./gradlew --no-daemon --stacktrace checkNoServerExport
 
       - name: ADR-0015 license-compatibility check
         # Fails if any dependency in :app's release classpath carries a

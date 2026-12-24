@@ -48,12 +48,12 @@ These are the load-bearing invariants. Every one corresponds to an ADR; read the
 
 ### Decrypt client-side only (ADR-0007)
 - Always pull encrypted `Cards[]` and decrypt locally.
-- The app **never** calls `GET contacts/v4/contacts/export`. A CI grep fails the build if that path appears in any source file outside ADR-0007.
+- The app **never** calls `GET contacts/v4/contacts/export`. The Gradle task `checkNoServerExport`, run in CI, fails the build if that path appears in any source file.
 - Decrypted vCard bytes live only on the heap during a sync and in the system Contacts provider rows the sync writes; they are never logged, never transmitted off-device, and never stored app-privately in plaintext (Room holds hashes and the Keystore-sealed merge base of ADR-0018 only).
 
 ### Secrets storage (ADR-0009)
 - All secret reads/writes go through the `SecretStore` interface in `:core:storage`.
-- Direct `SharedPreferences` constructor calls outside `:core:storage` are forbidden (detekt rule).
+- Direct `SharedPreferences` access outside `:core:storage` is forbidden (Android Lint rule `PcontactsSharedPreferences`).
 - Every secret (tokens, `keyPassword`, the verification token) is sealed under the Keystore AEAD key `pcontacts.kekv1` before it touches the plain preferences file `pcontacts_auth_v2`; nothing in that file is readable without the key.
 - Manifest invariants on release builds: `android:allowBackup="false"`, `android:debuggable="false"`. Asserted in a manifest-merger test.
 
@@ -66,7 +66,7 @@ These are the load-bearing invariants. Every one corresponds to an ADR; read the
 - No `com.google.android.gms`, no `com.google.firebase`, no analytics SDK, no remote configuration, no kill-switch.
 - The release build's dependency-license report task fails if a disallowed group, artifact, or license appears in the resolved graph.
 - `OkHttpClient` is constructed only in `:core:proton-api` (DNS resolver rejects hosts not matching `*.proton.me`) and in `:core:advisories` (resolver allows `api.osv.dev` only; used solely by the opt-in runtime advisory check of ADR-0025, off by default).
-- Custom Android Lint rule `pcontacts.SensitiveLog` fails the build on any `android.util.Log`, `println`, or `System.out.*` call inside `:core:*` or `:feature:*`. Use `:core:logging`'s `Logger` interface instead — the production implementation strips sensitive fields.
+- Custom Android Lint rule `PcontactsSensitiveLog` fails the build on any `android.util.Log`, `println`, or `System.out.*` call in any module outside the logging packages (`:app:lintDebug` checks every module). Use `:core:logging`'s `Logger` interface instead — the production implementation strips sensitive fields.
 
 ### Module boundaries (ADR-0011)
 - `:feature:*` must not depend on `:core:crypto` or `:core:proton-api` directly. They reach those layers through `:core:sync`.

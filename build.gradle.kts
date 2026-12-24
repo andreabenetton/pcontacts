@@ -117,3 +117,30 @@ fun walkDeps(
         walkDeps(module, config, d.children, blocked, sink, seen)
     }
 }
+
+// =============================================================================
+// ADR-0007 enforcement — the app decrypts contacts on the device and never asks
+// Proton for a server-side export. Fails the build if that endpoint appears in
+// any source file. The project instructions always named this gate; it did not
+// exist until the review of 2026-12-24.
+// =============================================================================
+
+tasks.register("checkNoServerExport") {
+    group = "verification"
+    description = "Fails the build if the contacts export endpoint (ADR-0007) appears in a source file."
+    val sources = fileTree(rootDir) {
+        include("**/src/**/*.kt", "**/src/**/*.java", "**/src/**/*.xml", "**/src/**/*.json")
+        exclude("**/build/**", "**/node_modules/**")
+    }
+    // Built from two halves so that this file is not the first to name the endpoint.
+    val endpoint = Regex("contacts/" + "export")
+    val root = rootDir
+    inputs.files(sources)
+    doLast {
+        val hits = sources.files.filter { endpoint.containsMatchIn(it.readText()) }.map { it.relativeTo(root).path }
+        if (hits.isNotEmpty()) {
+            throw GradleException("ADR-0007 — the server-side export endpoint appears in:\n  - " + hits.sorted().joinToString("\n  - "))
+        }
+        logger.lifecycle("ADR-0007 check passed — no source file names the export endpoint.")
+    }
+}

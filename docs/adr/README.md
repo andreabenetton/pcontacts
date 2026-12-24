@@ -16,15 +16,15 @@ If a decision changes, do not edit the existing ADR — write a new one that sup
 | [0004](0004-account-authenticator-sync-adapter.md) | System integration — AccountAuthenticator + SyncAdapter (+ WorkManager) | Accepted (amended 2026-12-24 twice) |
 | [0005](0005-vcard-library-ezvcard.md) | vCard library — ez-vcard, no ical.js port | Accepted |
 | [0006](0006-mvp-read-only-single-account.md) | MVP scope — read-only, single account | Superseded by ADR-0018 |
-| [0007](0007-client-side-decryption-only.md) | Decrypt client-side only — never use server-side export | Accepted |
+| [0007](0007-client-side-decryption-only.md) | Decrypt client-side only — never use server-side export | Accepted (amended 2026-12-24) |
 | [0008](0008-room-mapping-database.md) | Local mapping store — Room for ProtonID ↔ RawContactID | Accepted (amended 2026-11-17) |
-| [0009](0009-secrets-storage.md) | Secrets storage — Keystore AES-GCM (direct, since 2.0.0); durable wipe; no backup | Accepted (amended 2026-09-22, 2026-10-06) |
+| [0009](0009-secrets-storage.md) | Secrets storage — Keystore AES-GCM (direct, since 2.0.0); durable wipe; no backup | Accepted (amended 2026-09-22, 2026-10-06, 2026-12-24) |
 | [0010](0010-contactscontract-write-strategy.md) | ContactsContract write strategy — delete-and-reinsert child rows | Accepted (amended 2026-11-17, 2026-11-18) |
 | [0011](0011-gradle-module-structure.md) | Gradle module structure — feature/core split | Accepted |
 | [0012](0012-http-stack-okhttp-retrofit.md) | HTTP stack — OkHttp + Retrofit, single-flight refresh | Accepted |
 | [0013](0013-crypto-test-vectors.md) | Crypto correctness — capture vectors from `@protontech/crypto` once | Accepted |
 | [0014](0014-modulus-pinning.md) | SRP modulus pinning — verify each modulus against Proton's signing key | Accepted |
-| [0015](0015-no-telemetry-no-google-services.md) | No telemetry, no Google Services, no proprietary deps | Accepted |
+| [0015](0015-no-telemetry-no-google-services.md) | No telemetry, no Google Services, no proprietary deps | Accepted (amended 2026-09-22, 2026-12-24) |
 | [0016](0016-no-accountmanager-token-retrieval.md) | No AccountManager token retrieval — getAuthToken returns re-auth intent | Accepted |
 | [0017](0017-bidirectional-sync-scope-and-policies.md) | Bidirectional sync — scope and policies | Accepted (amended 2026-09-22, 2026-10-01, 2026-10-07, 2026-10-14, 2026-10-15, 2026-11-17, 2026-11-18, 2026-12-24) |
 | [0018](0018-scope-expansion-bidirectional-sync.md) | Scope expansion — bidirectional sync (supersedes ADR-0006) | Accepted (amended 2026-09-22) |
