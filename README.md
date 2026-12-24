@@ -19,7 +19,7 @@ pcontacts is a GPL-3.0 Android app that connects your Proton Mail contacts to An
 
 ## Status
 
-**Latest release: [v2.6.2](CHANGELOG.md#262---2026-12-23)**, released 23 December 2026.
+**Latest release: [v2.7.0](CHANGELOG.md#270---2026-12-24)**, released 24 December 2026.
 
 Sign-in, decryption, two-way sync and the Android contacts integration are validated against Proton's production API, and a daily canary run checks that the API still behaves as expected.
 
@@ -43,7 +43,7 @@ With [Proton Sentinel](https://proton.me/support/proton-sentinel) on, Proton can
 
 ### Post-quantum encryption is not validated on an account yet
 
-Proton's opt-in post-quantum keys (PGP v6) are handled by the same code as the other keys: unlocking such a key and reading, verifying, encrypting and signing contact cards with it is tested against keys and cards made by Proton's own OpenPGP library, on the JVM and on Android. No account that opted in has been tested yet, and one user reports that sign-in stopped working after opting in ([#112](https://github.com/andreabenetton/pcontacts/issues/112)). Up to 2.6.2 Proton also lists a pcontacts session as outdated and does not offer the opt-in while one is open; closing that session signs pcontacts out on that phone. The next release signs in the way Proton's current apps do and is no longer listed as outdated.
+Proton's opt-in post-quantum keys (PGP v6) are handled by the same code as the other keys: unlocking such a key and reading, verifying, encrypting and signing contact cards with it is tested against keys and cards made by Proton's own OpenPGP library, on the JVM and on Android. No account that opted in has been tested yet, and one user reports that sign-in stopped working after opting in ([#112](https://github.com/andreabenetton/pcontacts/issues/112)). Up to 2.6.2 Proton also lists a pcontacts session as outdated and does not offer the opt-in while one is open; closing that session signs pcontacts out on that phone. Since 2.7.0 pcontacts signs in the way Proton's current apps do and is no longer listed as outdated; a session from an earlier version is listed as current after its next sync.
 
 ### Auto-saved senders sync too
 

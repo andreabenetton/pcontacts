@@ -1,0 +1,5 @@
+Versione 2.7.0.
+
+* L'accesso ora avviene come nelle app attuali di Proton. Proton non considera più pcontacts un client obsoleto, cosa che impediva di attivare la crittografia post-quantistica. Nessuno deve accedere di nuovo.
+* Un accesso rifiutato da Proton non dice più "Impossibile raggiungere Proton": la schermata mostra la risposta di Proton, e un vero errore di connessione ne indica la causa.
+* Gli account che usano già chiavi post-quantistiche non sono ancora stati testati.

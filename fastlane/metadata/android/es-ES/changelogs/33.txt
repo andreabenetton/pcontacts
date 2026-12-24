@@ -1,0 +1,5 @@
+Versión 2.7.0.
+
+* El inicio de sesión funciona ahora como en las apps actuales de Proton. Proton ya no considera pcontacts un cliente obsoleto, lo que impedía activar el cifrado poscuántico. Nadie tiene que volver a iniciar sesión.
+* Un inicio de sesión rechazado por Proton ya no dice «No se pudo conectar con Proton»: se muestra la respuesta de Proton, y un fallo real de conexión indica su causa.
+* Las cuentas que ya usan claves poscuánticas siguen sin probarse.

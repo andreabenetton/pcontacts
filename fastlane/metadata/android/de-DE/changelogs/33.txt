@@ -1,0 +1,5 @@
+Version 2.7.0.
+
+* Die Anmeldung läuft jetzt wie in den aktuellen Proton-Apps. Proton führt pcontacts nicht mehr als veralteten Client, was die Aktivierung der Post-Quanten-Verschlüsselung verhindert hatte. Niemand muss sich neu anmelden.
+* Eine von Proton abgelehnte Anmeldung heißt nicht mehr „Proton konnte nicht erreicht werden“: Angezeigt wird Protons Antwort, ein echter Verbindungsfehler nennt seine Ursache.
+* Konten mit Post-Quanten-Schlüsseln sind weiterhin nicht getestet.

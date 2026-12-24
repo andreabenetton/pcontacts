@@ -1,0 +1,5 @@
+Version 2.7.0.
+
+* La connexion se fait désormais comme dans les applications actuelles de Proton. Proton ne considère plus pcontacts comme un client obsolète, ce qui empêchait d'activer le chiffrement post-quantique. Personne ne doit se reconnecter.
+* Une connexion refusée par Proton n'affiche plus « Impossible de joindre Proton » : l'écran montre la réponse de Proton, et une vraie panne de connexion indique sa cause.
+* Les comptes à clés post-quantiques ne sont toujours pas testés.

@@ -1,0 +1,5 @@
+Version 2.7.0.
+
+* Sign-in now works the way Proton's current apps do. Proton no longer lists pcontacts as an outdated client, which had kept its post-quantum encryption opt-in unavailable. Nobody has to sign in again.
+* A sign-in that Proton refuses no longer reads "Could not reach Proton": the screen shows Proton's answer, and a real connection failure names its cause.
+* Signing in on an account that already uses post-quantum keys is still not tested.
