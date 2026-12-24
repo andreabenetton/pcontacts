@@ -1,0 +1,6 @@
+Version 2.8.0 : corrections de sécurité et de fiabilité issues de deux revues du code.
+
+* Une suppression n'atteint jamais Proton sans question si la copie de Proton a changé ou ne peut être vérifiée. Plus de 10 suppressions à la fois attendent votre confirmation.
+* Les clés et cartes du serveur sont vérifiées plus strictement avant toute signature.
+* Retirer le compte dans les réglages d'Android déconnecte complètement.
+* L'écran de connexion ne peut être capturé que si vous l'autorisez.

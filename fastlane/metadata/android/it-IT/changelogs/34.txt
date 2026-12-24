@@ -1,0 +1,6 @@
+Versione 2.8.0: correzioni di sicurezza e affidabilità da due revisioni del codice.
+
+* Un'eliminazione non arriva mai a Proton senza chiedere se la copia di Proton è cambiata o non può essere verificata. Più di 10 eliminazioni insieme attendono la tua conferma.
+* Chiavi e schede dal server sono controllate più severamente prima di firmare.
+* Rimuovere l'account dalle impostazioni di Android disconnette del tutto.
+* La schermata di accesso si può catturare solo se lo consenti.

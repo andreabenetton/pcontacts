@@ -1,0 +1,6 @@
+Version 2.8.0: Sicherheits- und Zuverlässigkeitskorrekturen aus zwei Code-Reviews.
+
+* Eine Löschung erreicht Proton nie ungefragt, wenn Protons Kopie geändert wurde oder nicht geprüft werden kann. Mehr als 10 Löschungen auf einmal warten auf Ihre Bestätigung.
+* Schlüssel und Karten vom Server werden strenger geprüft, bevor etwas signiert wird.
+* Das Entfernen des Kontos in den Android-Einstellungen meldet vollständig ab.
+* Der Anmeldebildschirm lässt sich nur mit Ihrer Erlaubnis aufnehmen.

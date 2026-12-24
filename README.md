@@ -12,14 +12,14 @@ pcontacts is a GPL-3.0 Android app that connects your Proton Mail contacts to An
 - Proton sign-in with **two-factor authentication** (authenticator code or recovery code) and Proton's human verification.
 - Automatic sync at an interval you choose (1, 3, 6, 12 or 24 hours, or off), and a Sync now button.
 - **Conflicts** — the same contact changed on both sides — are merged when they touch different fields and otherwise left to you to settle.
-- **Safe deletions**: a contact deleted on the phone reaches Proton only after a one-hour grace period, during which it can be cancelled; more than 10 deletions at once are not sent until you confirm them in the app.
+- **Safe deletions**: a contact deleted on the phone reaches Proton only after a one-hour grace period, during which it can be cancelled; more than 10 deletions at once are not sent until you confirm them in the app, and neither is the deletion of a contact that changed on Proton meanwhile or whose copy there cannot be checked.
 - **Import from other apps**: copy phone numbers and other details that WhatsApp, Telegram, Signal or the phone itself keep for a person into the Proton contact, or create the Proton contact; contacts that Android would delete (saved by an app such as WhatsApp under a "Phone" storage that no app owns) can be moved into Proton instead.
 - Shows which installed apps can read your contacts.
 - No Google Play Services, no telemetry, no closed-source dependencies; the list of shipped dependencies and their known advisories is in the app.
 
 ## Status
 
-**Latest release: [v2.7.0](CHANGELOG.md#270---2026-12-24)**, released 24 December 2026.
+**Latest release: [v2.8.0](CHANGELOG.md#280---2026-12-24)**, released 24 December 2026.
 
 Sign-in, decryption, two-way sync and the Android contacts integration are validated against Proton's production API, and a daily canary run checks that the API still behaves as expected.
 

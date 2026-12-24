@@ -1,0 +1,6 @@
+Version 2.8.0: security and reliability fixes from two code reviews.
+
+* A deletion never reaches Proton unasked when Proton's copy was edited or cannot be checked. More than 10 deletions at once wait for your confirmation.
+* Keys and cards from the server are checked more strictly before anything is signed with your key.
+* Removing the account in Android's settings now signs out completely.
+* The sign-in screen cannot be captured unless you allow it in its menu.

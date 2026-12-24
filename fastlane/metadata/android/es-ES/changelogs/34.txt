@@ -1,0 +1,6 @@
+Versión 2.8.0: correcciones de seguridad y fiabilidad tras dos revisiones del código.
+
+* Un borrado nunca llega a Proton sin preguntar si la copia de Proton cambió o no se puede comprobar. Más de 10 borrados a la vez esperan su confirmación.
+* Las claves y tarjetas del servidor se comprueban con más rigor antes de firmar nada.
+* Quitar la cuenta en los ajustes de Android cierra la sesión por completo.
+* La pantalla de inicio de sesión no se puede capturar salvo que lo permita.
