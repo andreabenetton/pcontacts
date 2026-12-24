@@ -1739,6 +1739,94 @@ class ContactWriteEngineTest {
         assertFalse(api.lastUpdateRequest!!.cards.joinToString { it.data }.contains("CQk="))
     }
 
+    @Test fun use_phone_version_leaves_protons_photo_alone_when_the_phone_did_not_change_it() = runTest {
+        // Review 2026-12-24: the phone holds a re-encoded copy, so its bytes never equal
+        // Proton's, and "Use phone version" for a conflict about anything else replaced
+        // Proton's original with that copy.
+        val onProton = DecryptedPhoto(byteArrayOf(5, 5), "image/jpeg")
+        val api = WriteFakeApi()
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+        outbox.enqueue("ct-1", OutboxEntity.OpType.FORCE_UPDATE, "", 1_000_000L)
+        val base = sampleContact("ct-1").copy(
+            photo = onProton,
+            serverPhotoHash = PhotoHash.of(onProton.data),
+            localPhotoHash = PhotoHash.of(phonePhoto.data)
+        )
+        val engine = newEngine(
+            api,
+            outbox,
+            contactMap,
+            contacts = mapOf("ct-1" to sampleContact("ct-1").copy(photo = phonePhoto, notes = listOf("phone"))),
+            serverContacts = mapOf("ct-1" to sampleContact("ct-1").copy(photo = onProton, notes = listOf("proton"))),
+            bases = mapOf("ct-1" to base),
+            fitPhoto = fit
+        )
+
+        engine.push(testAccount)
+
+        val cards = api.lastUpdateRequest!!.cards.joinToString { it.data }
+        assertTrue("the phone's fields go", cards.contains("NOTE:phone"))
+        assertEquals("no photo is prepared for sending", 0, fits)
+        assertFalse(cards.contains("CQk="))
+        assertFalse(cards.contains("AQID"))
+    }
+
+    @Test fun use_phone_version_keeps_protons_photo_when_it_never_reached_the_phone() = runTest {
+        val onProton = DecryptedPhoto(byteArrayOf(5, 5), "image/jpeg")
+        val api = WriteFakeApi()
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+        outbox.enqueue("ct-1", OutboxEntity.OpType.FORCE_UPDATE, "", 1_000_000L)
+        val server = richServerContact(photoBase64 = "BQU=")
+        val base = server.copy(serverPhotoHash = PhotoHash.of(onProton.data), localPhotoHash = null)
+        val engine = newEngine(
+            api,
+            outbox,
+            contactMap,
+            contacts = mapOf("ct-1" to MergeBaseCodec.canonical(server)!!.copy(photo = null, notes = listOf("phone"))),
+            serverContacts = mapOf("ct-1" to server),
+            bases = mapOf("ct-1" to base),
+            fitPhoto = fit
+        )
+
+        engine.push(testAccount)
+
+        val encrypted = api.lastUpdateRequest!!.card(CardType.ENCRYPTED_AND_SIGNED)
+        assertTrue(encrypted.contains("NOTE:phone"))
+        assertTrue("Proton's photo is still in the card", encrypted.contains("base64,BQU="))
+    }
+
+    @Test fun use_phone_version_sends_a_photo_the_phone_changed_and_removes_one_the_phone_removed() = runTest {
+        val onProton = DecryptedPhoto(byteArrayOf(5, 5), "image/jpeg")
+        val server = richServerContact(photoBase64 = "BQU=")
+        val base = server.copy(serverPhotoHash = PhotoHash.of(onProton.data), localPhotoHash = "old-phone-copy")
+        for (photoOnPhone in listOf(phonePhoto, null)) {
+            val api = WriteFakeApi()
+            val outbox = WriteFakeOutboxDao()
+            val contactMap = WriteFakeContactMapDao()
+            contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+            outbox.enqueue("ct-1", OutboxEntity.OpType.FORCE_UPDATE, "", 1_000_000L)
+            val engine = newEngine(
+                api,
+                outbox,
+                contactMap,
+                contacts = mapOf("ct-1" to MergeBaseCodec.canonical(server)!!.copy(photo = photoOnPhone)),
+                serverContacts = mapOf("ct-1" to server),
+                bases = mapOf("ct-1" to base),
+                fitPhoto = fit
+            )
+
+            engine.push(testAccount)
+
+            val encrypted = api.lastUpdateRequest!!.card(CardType.ENCRYPTED_AND_SIGNED)
+            assertFalse("Proton's photo is replaced or removed", encrypted.contains("base64,BQU="))
+            assertEquals(photoOnPhone != null, encrypted.contains("CQk="))
+        }
+    }
+
     @Test fun a_photo_changed_while_its_update_is_sent_goes_up_next() = runTest {
         // Review 2026-11-17, F4: Proton has A, the phone B; while B is sent the user picks C.
         // The base recorded C as the phone's photo already, so C read as unchanged and was lost.

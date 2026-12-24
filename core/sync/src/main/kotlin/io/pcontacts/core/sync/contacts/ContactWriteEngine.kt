@@ -620,7 +620,7 @@ class ContactWriteEngine(
         val serverCanonical = MergeBaseCodec.canonical(server) ?: return markConflict(entry, "server state unavailable")
         settlePendingPush(mapping, serverCanonical)
         val result = if (entry.opType == OutboxEntity.OpType.FORCE_UPDATE) {
-            local
+            phoneVersion(id, serverCanonical, local)
         } else {
             mergeForPush(entry, serverCanonical, local) ?: return null
         }
@@ -642,6 +642,21 @@ class ContactWriteEngine(
             }
         }
         return Payload(merged, cards, adjustments)
+    }
+
+    /**
+     * The phone's version, which the user chose over Proton's. Its photo counts only when the
+     * phone changed it since the base: the provider re-encodes a photo, so one nobody touched
+     * differs from Proton's in its bytes, and sending it replaced Proton's original with the
+     * phone's smaller copy; a phone that never had the photo removed it (review 2026-12-24).
+     * Without a base, or with one that does not know the phone's photo, the phone's side goes as
+     * it is, as [ThreeWayMerger] reads those cases.
+     */
+    private suspend fun phoneVersion(id: String, server: DecryptedContact, local: DecryptedContact): DecryptedContact {
+        val base = MergeBaseCodec.load(mergeBases, id) ?: return local
+        val known = base.localPhotoHash != PhotoHash.UNKNOWN
+        val unchanged = known && local.photo?.let(::photoHash) == base.localPhotoHash
+        return if (unchanged) local.copy(photo = server.photo, serverPhotoHash = server.serverPhotoHash) else local
     }
 
     /** [contact] with its photo fitted as Proton's client fits one; the digest Proton will hold goes with it. */

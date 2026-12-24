@@ -5,7 +5,7 @@
 
 # ADR-0017: Bidirectional sync — scope and policies
 
-- **Status:** Accepted (amended 2026-09-22 twice, 2026-10-01, 2026-10-07, 2026-10-14 twice, 2026-10-15 three times, 2026-11-17, 2026-12-24 — see *Amendments* at the end)
+- **Status:** Accepted (amended 2026-09-22 twice, 2026-10-01, 2026-10-07, 2026-10-14 twice, 2026-10-15 three times, 2026-11-17, 2026-12-24 twice — see *Amendments* at the end)
 - **Date:** 2026-05-24
 - **Deciders:** project owner
 - **Related:** ADR-0006 (MVP read-only), ADR-0007 (client-side decrypt), ADR-0008 (Room mapping), ADR-0009 (secrets storage), ADR-0010 (ContactsContract write strategy), ADR-0014 (modulus pinning), ADR-0018 (at-rest protection of the merge base)
@@ -852,3 +852,24 @@ unsigned card with a key was added sends nothing and asks; "Use phone
 version" then sends the edit with the signed card's own key and without
 the added one (review of 2026-12-24). Not validated live: needs an account whose copy holds such
 a card.
+
+## Amendment (2026-12-24, second): "Use phone version" takes the phone's photo only when the phone changed it
+
+"Use phone version" sent the phone's row as it is. The provider keeps a
+re-encoded copy of a photo, so the phone's bytes never equal Proton's:
+for a conflict about any other field, the choice replaced Proton's
+original with the phone's smaller copy, and removed it when the photo
+had never reached the phone.
+
+The photo of a chosen phone version now follows the merge base, as the
+three-way merge does: when the phone's photo is what the base recorded
+for the phone (the same digest, or "no photo" both times), Proton's
+photo stays as Proton holds it now. A photo changed or removed on the
+phone since the base goes, as chosen. With no base, or a base that does
+not know the phone's photo, the phone's side goes as before; those are
+the cases the merge already turns into a photo conflict of its own.
+
+Validation: `ContactWriteEngineTest` — an unchanged photo is neither
+fitted nor sent while the phone's other fields go; a photo that never
+reached the phone leaves Proton's in the card; a photo changed on the
+phone is sent and one removed there is removed (review of 2026-12-24).

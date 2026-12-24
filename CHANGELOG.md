@@ -44,6 +44,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sync failed, and so did every sync after it. The step is now done in
   parts. The lists of unverified and unsigned contacts had the same
   limit and came up empty beyond it; they are read in parts too.
+- **"Use phone version" no longer replaces Proton's photo with the
+  phone's copy.** Android keeps a reduced copy of a contact photo.
+  Choosing the phone version in a conflict about anything else sent that
+  copy over Proton's original, or removed the original when the photo
+  had never reached the phone. Proton's photo now stays unless the photo
+  was changed or removed on the phone.
 - **An instant-messaging address with a space no longer blocks the
   contact's changes.** A handle with a space, `#` or `%`, or a service
   with a custom name, made the upload of every change to that contact
