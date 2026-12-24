@@ -25,7 +25,8 @@ import androidx.room.PrimaryKey
  * enqueued: the dedup key at enqueue time and the optimistic token when
  * a push completes (the row is removed only if it still carries the
  * hash that was pushed). It is `""` for DELETE and FORCE_UPDATE, whose
- * content is not compared.
+ * content is not compared, except that a DELETE the user confirmed in a
+ * conflict dialog carries [CONFIRMED_DELETE] (ADR-0029).
  *
  * [createUid] is the vCard UID a CREATE row was inserted with: a random
  * `urn:uuid:` minted for that one create and kept through coalescing, so a
@@ -59,5 +60,13 @@ data class OutboxEntity(
 
         /** The user chose "use phone version" for a conflict: push local as-is, no merge. */
         const val FORCE_UPDATE = 3
+    }
+
+    companion object {
+        /**
+         * The [payloadHash] of a DELETE the user confirmed after being asked: it goes even when
+         * Proton's copy cannot be compared with anything, which an unconfirmed one may not.
+         */
+        const val CONFIRMED_DELETE = "confirmed"
     }
 }

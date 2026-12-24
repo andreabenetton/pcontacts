@@ -79,6 +79,9 @@ interface OutboxDao {
             deleteById(live.id)
             return OutboxEnqueue.DROPPED
         }
+        // A deletion queued again (the tombstone is read on every run) is the same deletion: its
+        // grace period and the user's confirmation, if it carries one, stay as they are.
+        if (opType == OpType.DELETE && live.opType == OpType.DELETE) return OutboxEnqueue.UNCHANGED
         val newOp = coalescedOp(live.opType, opType)
         val newHash = if (newOp == OpType.UPDATE || newOp == OpType.CREATE) payloadHash else ""
         if (newOp == live.opType && newHash == live.payloadHash) return OutboxEnqueue.UNCHANGED

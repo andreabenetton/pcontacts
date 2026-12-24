@@ -432,6 +432,17 @@ class PcontactsDatabaseTest {
         assertEquals(1, outboxDao.findByContact("ct-1").size)
     }
 
+    @Test fun outbox_enqueue_leaves_a_confirmed_delete_as_it_is_when_the_tombstone_is_read_again() = runTest {
+        outboxDao.enqueue("ct-1", OutboxEntity.OpType.DELETE, OutboxEntity.CONFIRMED_DELETE, now = 1_000L)
+
+        val result = outboxDao.enqueue("ct-1", OutboxEntity.OpType.DELETE, "", now = 9_000L)
+
+        assertEquals(OutboxEnqueue.UNCHANGED, result)
+        val row = outboxDao.findLive("ct-1")!!
+        assertEquals("the confirmation stays", OutboxEntity.CONFIRMED_DELETE, row.payloadHash)
+        assertEquals("and so does its place in time", 1_000L, row.createdAt)
+    }
+
     @Test fun outbox_enqueue_keeps_create_when_an_update_follows() = runTest {
         outboxDao.enqueue("local-42", OutboxEntity.OpType.CREATE, "h1", now = 10L)
 
