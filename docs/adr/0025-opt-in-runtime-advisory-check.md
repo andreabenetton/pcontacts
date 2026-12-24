@@ -5,7 +5,7 @@
 
 # ADR-0025: Opt-in runtime advisory check of the shipped artifacts against osv.dev
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-24 — switching off stops a running check)
 - **Date:** 2026-09-22
 - **Deciders:** project owner
 - **Related:** ADR-0024 (build-time audit snapshot), ADR-0015 (no telemetry, no Google services — this ADR carves out one opt-in network path from its host rule), ADR-0011 (module boundaries)
@@ -113,3 +113,19 @@ Constraints that keep this the narrow exception it is:
 - On the test device: switch on, "Check now", request observed to reach
   `api.osv.dev` only; switch off, no request on the next day.
 - The ADR-0015 network gate stays as it is for the Proton client.
+
+## Amendment (2026-12-24): switching off stops a running check
+
+"Off means off" covered the periodic work and the cached result, and left
+a gap: a check that was already running when the switch went off, started
+from a screen with "Check now", carried on with its remaining requests to
+`api.osv.dev`, then stored its result and could post a notification. The
+rule is now:
+
+- A check asked for while the switch is off sends nothing.
+- Switching off stops a running check before its next request. A request
+  already on the wire cannot be recalled; its answer is dropped.
+- A check the switch overtook stores nothing and announces nothing.
+
+Found by the 2026-12-24 review. Covered by unit tests in `:app`
+(`AdvisoryBootstrapTest`).

@@ -14,6 +14,9 @@ import io.pcontacts.feature.settings.AuditCve
 import io.pcontacts.feature.settings.AuditStatus
 import io.pcontacts.feature.settings.AuditedDependency
 import io.pcontacts.feature.settings.DependencyAudit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -101,6 +104,61 @@ class AdvisoryBootstrapTest {
         assertEquals("", prefs.advisoryMutedKeys)
         assertFalse(after.advisories.single().muted)
         assertEquals(AuditStatus.OPEN, bumped.withRuntime(after).status)
+    }
+
+    @Test fun with_the_switch_off_a_check_sends_nothing() = runTest {
+        val prefs = InMemoryUserPreferences()
+        var asked = false
+        val check: suspend (List<ArtifactRef>, Set<String>) -> AdvisoryResult = { _, _ ->
+            asked = true
+            AdvisoryResult(1L, listOf(found))
+        }
+
+        val state = AdvisoryBootstrap.runCheck(app, prefs, audit, check) {}
+
+        assertFalse(asked)
+        assertFalse(state.enabled)
+        assertEquals(null, prefs.advisoryResultJson)
+    }
+
+    @Test fun switching_off_stops_a_running_check_which_then_leaves_nothing_behind() = runTest {
+        // Review 2026-12-24 (ADR-0025, "off means off"): the check ran on and stored its result.
+        val prefs = InMemoryUserPreferences().apply { advisoryCheckEnabled = true }
+        val started = CompletableDeferred<Unit>()
+        var finished = false
+        val notified = mutableListOf<Int>()
+        val check: suspend (List<ArtifactRef>, Set<String>) -> AdvisoryResult = { _, _ ->
+            started.complete(Unit)
+            awaitCancellation()
+        }
+        val run = async {
+            AdvisoryBootstrap.runCheck(app, prefs, audit, check) { notified += it }.also { finished = true }
+        }
+        started.await()
+
+        AdvisoryBootstrap.setEnabled(app, false, prefs)
+
+        assertFalse(run.await().enabled)
+        assertTrue("the caller is not cancelled with the check", finished)
+        assertEquals(null, prefs.advisoryResultJson)
+        assertTrue(notified.isEmpty())
+    }
+
+    @Test fun a_result_that_arrives_after_the_switch_went_off_is_not_kept() = runTest {
+        val prefs = InMemoryUserPreferences().apply { advisoryCheckEnabled = true }
+        val notified = mutableListOf<Int>()
+        // A request already on the wire cannot be recalled; its answer is dropped.
+        val check: suspend (List<ArtifactRef>, Set<String>) -> AdvisoryResult = { _, _ ->
+            prefs.advisoryCheckEnabled = false
+            AdvisoryResult(9L, listOf(found))
+        }
+
+        val state = AdvisoryBootstrap.runCheck(app, prefs, audit, check) { notified += it }
+
+        assertFalse(state.enabled)
+        assertEquals(null, prefs.advisoryResultJson)
+        assertEquals(0L, prefs.lastAdvisoryCheckAtMillis)
+        assertTrue(notified.isEmpty())
     }
 
     @Test fun switching_off_drops_everything_and_the_state_reads_off() {

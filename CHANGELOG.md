@@ -79,6 +79,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   verification page or its fallback dialog. The request is now tied to
   a random value the sync stores when it posts the notification, and
   is honoured once.
+- **Switching the advisory check off stops a check that is running.**
+  A check started with "Check now" carried on after the switch went
+  off, and put its result and a notification back. It now stops before
+  its next request and keeps nothing (ADR-0025).
 
 ### Fixed
 

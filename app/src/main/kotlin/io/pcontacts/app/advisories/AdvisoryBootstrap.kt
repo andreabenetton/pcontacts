@@ -15,6 +15,12 @@ import io.pcontacts.core.storage.UserPreferences
 import io.pcontacts.feature.settings.AdvisoryCheckState
 import io.pcontacts.feature.settings.DependencyAudit
 import io.pcontacts.feature.settings.RuntimeAdvisory
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Wires the opt-in runtime advisory check (ADR-0025): the switch, the cached
@@ -51,7 +57,10 @@ object AdvisoryBootstrap {
     private fun mutedKeys(preferences: UserPreferences): Set<String> =
         preferences.advisoryMutedKeys.split(',').filter { it.isNotEmpty() }.toSet()
 
-    /** Off means off: the periodic work is cancelled and the cached result dropped. */
+    /**
+     * Off means off: the periodic work is cancelled, a check that is running is stopped before
+     * its next request, and the cached result is dropped.
+     */
     fun setEnabled(
         context: Context,
         enabled: Boolean,
@@ -62,6 +71,7 @@ object AdvisoryBootstrap {
             AdvisoryScheduler.schedule(context)
         } else {
             AdvisoryScheduler.cancel(context)
+            running.forEach { it.cancel() }
             preferences.advisoryResultJson = null
             preferences.lastAdvisoryCheckAtMillis = 0L
             preferences.advisoryNotifiedIds = ""
@@ -73,6 +83,10 @@ object AdvisoryBootstrap {
      * One check: the snapshot's artifacts and known ids go to the comparison, the result is
      * cached, and ids not announced before are announced. Throws on a network failure so the
      * caller (worker or screen) decides what to do; the cached state stays as it was.
+     *
+     * With the switch off nothing is sent, and a check the switch overtakes is stopped and
+     * leaves nothing behind (ADR-0025; review 2026-12-24: a check started from a screen ran
+     * on after the switch went off, and put its result and a notification back).
      */
     suspend fun runCheck(
         context: Context,
@@ -83,8 +97,10 @@ object AdvisoryBootstrap {
         },
         notify: (Int) -> Unit = { SyncNotifier(context).notifyNewAdvisories(it) }
     ): AdvisoryCheckState {
+        if (!preferences.advisoryCheckEnabled) return AdvisoryCheckState.OFF
         val artifacts = audit.dependencies.map { ArtifactRef(it.group, it.name, it.version) }
-        val result = check(artifacts, audit.knownIds)
+        val result = stoppedBySwitchOff { check(artifacts, audit.knownIds) }
+        if (result == null || !preferences.advisoryCheckEnabled) return AdvisoryCheckState.OFF
         preferences.advisoryResultJson = result.encode()
         preferences.lastAdvisoryCheckAtMillis = result.checkedAtMillis
         // A mute is tied to an artifact version: keys for artifacts no longer shipped at that
@@ -99,6 +115,22 @@ object AdvisoryBootstrap {
             preferences.advisoryNotifiedIds = (announced + fresh).joinToString(",")
         }
         return AdvisoryCheckState(true, result.checkedAtMillis, result.advisories.map { it.toRuntime(muted) })
+    }
+
+    private val running: MutableSet<Job> = ConcurrentHashMap.newKeySet()
+
+    /** Runs [block] as a job that [setEnabled] cancels when the switch goes off; null when it did. */
+    private suspend fun <T> stoppedBySwitchOff(block: suspend () -> T): T? = coroutineScope {
+        val job = async { block() }
+        running += job
+        try {
+            job.await()
+        } catch (e: CancellationException) {
+            // Our own cancellation goes on up; the job's alone is the switch.
+            if (isActive) null else throw e
+        } finally {
+            running -= job
+        }
     }
 
     private fun io.pcontacts.core.advisories.Advisory.toRuntime(mutedKeys: Set<String>) =
