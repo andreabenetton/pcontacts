@@ -4,6 +4,8 @@
 package io.pcontacts.core.storage.db
 
 import android.content.Context
+import androidx.room.Room
+import androidx.room.RoomDatabase
 import androidx.test.core.app.ApplicationProvider
 import io.pcontacts.core.storage.db.dao.ContactMapDao
 import io.pcontacts.core.storage.db.dao.GroupMapDao
@@ -28,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Round-trip validation of the current schema against an in-memory
@@ -124,6 +127,45 @@ class PcontactsDatabaseTest {
         contactMapDao.deleteByProtonIds(listOf("ct-1", "ct-3"))
 
         assertEquals(listOf("ct-2"), contactMapDao.listLive().map { it.protonContactId })
+    }
+
+    @Test fun delete_by_proton_ids_binds_no_more_ids_in_one_statement_than_an_older_sqlite_takes() = runTest {
+        // SQLite before 3.32, which Android 11 and older ship, takes at most 999 bound values in
+        // one statement. A longer list threw, the pull stopped, and the next pull met the same
+        // list again (review 2026-12-24). The SQLite of this test takes more, so the statements
+        // are counted here instead.
+        val boundPerDelete = CopyOnWriteArrayList<Int>()
+        val counting = object : RoomDatabase.QueryCallback {
+            override fun onQuery(sqlQuery: String, bindArgs: List<Any?>) {
+                if (sqlQuery.startsWith("DELETE FROM contact_map")) boundPerDelete += bindArgs.size
+            }
+        }
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val recording = Room.inMemoryDatabaseBuilder(context, PcontactsDatabase::class.java)
+            .setQueryCallback(counting, Runnable::run)
+            .build()
+        try {
+            val dao = recording.contactMapDao()
+            val gone = (1..2_500).map { "ct-$it" }
+            dao.upsertAll(gone.mapIndexed { index, id -> sampleContact(id = id, rawId = index.toLong()) })
+            dao.upsert(sampleContact(id = "kept", rawId = 9_999L))
+
+            dao.deleteByProtonIds(gone)
+
+            assertEquals(listOf("kept"), dao.listLive().map { it.protonContactId })
+            val most = boundPerDelete.max()
+            assertTrue("one statement bound $most ids", most <= OLD_SQLITE_MAX_BOUND_VALUES)
+        } finally {
+            recording.close()
+        }
+    }
+
+    @Test fun delete_by_proton_ids_with_no_ids_changes_nothing() = runTest {
+        contactMapDao.upsert(sampleContact(id = "ct-1", rawId = 100L))
+
+        contactMapDao.deleteByProtonIds(emptyList())
+
+        assertEquals(listOf("ct-1"), contactMapDao.listLive().map { it.protonContactId })
     }
 
     @Test fun delete_by_proton_id_removes_the_row_entirely() = runTest {
@@ -680,6 +722,10 @@ class PcontactsDatabaseTest {
         lastError = null,
         lastSyncedAt = 1_700_000_001L
     )
+
+    private companion object {
+        const val OLD_SQLITE_MAX_BOUND_VALUES = 999
+    }
 
     private fun sampleOutbox(
         contactId: String,

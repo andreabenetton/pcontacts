@@ -37,6 +37,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that kept failing and being retried by Android kept the user from
   signing out for a while. Signing out now stops a running sync first and
   removes the account's data only once that sync has really ended (#121).
+- **Losing a thousand contacts or more at once no longer stops sync on
+  Android 11 and older.** When that many contacts had been removed on
+  Proton since the last sync, pcontacts told its database to forget them
+  in one step, which the database of those Android versions refuses. That
+  sync failed, and so did every sync after it. The step is now done in
+  parts.
 
 ## [2.7.0] - 2026-12-24
 

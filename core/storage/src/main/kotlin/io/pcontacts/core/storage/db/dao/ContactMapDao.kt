@@ -7,6 +7,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import io.pcontacts.core.storage.db.entity.ContactMapEntity
 
 /**
@@ -108,10 +109,24 @@ interface ContactMapDao {
     @Query("UPDATE contact_map SET modify_time = 0, content_hash = '' WHERE proton_contact_id = :id")
     suspend fun forceRefetch(id: String)
 
-    /** Drops mappings whose contact exists neither on the server nor in the provider (ADR-0022). */
+    /**
+     * Drops mappings whose contact exists neither on the server nor in the provider (ADR-0022).
+     * Any number of ids, all or none: SQLite before 3.32, which Android 11 and older ship, takes
+     * at most 999 bound values in one statement, and a longer list failed every pull that met it
+     * (review 2026-12-24).
+     */
+    @Transaction
+    suspend fun deleteByProtonIds(ids: List<String>) {
+        ids.chunked(IDS_PER_STATEMENT).forEach { deleteUpToOneStatementOfProtonIds(it) }
+    }
+
+    /** One statement of [deleteByProtonIds], which is the one to call. */
     @Query("DELETE FROM contact_map WHERE proton_contact_id IN (:ids)")
-    suspend fun deleteByProtonIds(ids: List<String>)
+    suspend fun deleteUpToOneStatementOfProtonIds(ids: List<String>)
 
     @Query("DELETE FROM contact_map")
     suspend fun deleteAll()
 }
+
+// Below the 999 bound values SQLite took in one statement before 3.32.
+private const val IDS_PER_STATEMENT = 900
