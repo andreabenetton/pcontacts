@@ -13,6 +13,7 @@ package io.pcontacts.app.account
 import android.Manifest
 import android.accounts.Account
 import android.accounts.AccountManager
+import android.content.ContentProviderClient
 import android.content.ContentResolver
 import android.content.Context
 import android.content.pm.PackageManager
@@ -65,10 +66,6 @@ class LogoutHelper(
         require(account.type == PROTON_ACCOUNT_TYPE) {
             "LogoutHelper only handles accounts of type $PROTON_ACCOUNT_TYPE"
         }
-        // Without WRITE_CONTACTS the framework throws a SecurityException from the acquire instead
-        // of returning null; check first so callers see the one exception they handle.
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS)
-        if (granted != PackageManager.PERMISSION_GRANTED) throw MissingContactsPermissionException()
         // From here the sign-out runs to its end, whatever becomes of the caller.
         withContext(NonCancellable) { signOutLock.withLock { signOutToTheEnd(account) } }
     }
@@ -78,8 +75,7 @@ class LogoutHelper(
         if (account !in AccountManager.get(context).getAccountsByType(PROTON_ACCOUNT_TYPE)) {
             return LogoutResult(contactsDeleted = 0, androidAccountRemoved = true, errors = emptyList())
         }
-        val provider = context.contentResolver.acquireContentProviderClient(ContactsContract.AUTHORITY)
-            ?: throw MissingContactsPermissionException()
+        val provider = contactsProviderOrNull()
         try {
             cancelAutoSync(account)
             if (!SyncRunGate.awaitIdle(syncStopTimeoutMillis)) return syncStillRunning(account)
@@ -94,8 +90,19 @@ class LogoutHelper(
             // variant doesn't kill our process if the provider dies, which
             // matters for the SyncAdapter's worker.
             @Suppress("DEPRECATION")
-            provider.release()
+            provider?.release()
         }
+    }
+
+    /**
+     * Null without Contacts access: the acquire would throw a SecurityException. The sign-out
+     * runs all the same, so the session ends and the secrets go (review 2026-12-24); Android
+     * deletes the account's contacts when the account is removed.
+     */
+    private fun contactsProviderOrNull(): ContentProviderClient? {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS)
+        if (granted != PackageManager.PERMISSION_GRANTED) return null
+        return context.contentResolver.acquireContentProviderClient(ContactsContract.AUTHORITY)
     }
 
     /**

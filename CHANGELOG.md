@@ -67,6 +67,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cookies of Proton's verification page.** Both stayed on the phone
   after a sign-out. The cookies now go as soon as the verification
   screen closes.
+- **Sign out works without Contacts access.** With the Contacts
+  permission revoked, "Sign out" was refused, so the session stayed
+  valid and its keys stayed on the phone. It now signs out; Android
+  removes the account's contacts when the account goes.
 
 ### Fixed
 

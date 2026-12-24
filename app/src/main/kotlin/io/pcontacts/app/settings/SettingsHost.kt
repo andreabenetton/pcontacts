@@ -20,7 +20,6 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.core.net.toUri
 import io.pcontacts.app.account.LogoutHelper
-import io.pcontacts.app.account.MissingContactsPermissionException
 import io.pcontacts.app.account.PROTON_ACCOUNT_TYPE
 import io.pcontacts.app.advisories.AdvisoryBootstrap
 import io.pcontacts.app.sync.SyncErrorCodes
@@ -174,16 +173,12 @@ class SettingsHost(
     private suspend fun performSignOut(): SettingsActionResult {
         val account = currentAccount()
             ?: return SettingsActionResult.Failure(reason = "no_account")
-        return try {
-            val result = logoutHelper.signOut(account)
-            val criticalErrors = result.errors.filter { it != LogoutOrchestrator.LOGOUT_ERR_REVOKE }
-            if (criticalErrors.isEmpty()) {
-                SettingsActionResult.Success(message = "Signed out (${result.contactsDeleted} contacts removed).")
-            } else {
-                SettingsActionResult.Failure(reason = criticalErrors.joinToString())
-            }
-        } catch (_: MissingContactsPermissionException) {
-            SettingsActionResult.Failure(reason = "missing_contacts_permission")
+        val result = logoutHelper.signOut(account)
+        val criticalErrors = result.errors.filter { it != LogoutOrchestrator.LOGOUT_ERR_REVOKE }
+        return if (criticalErrors.isEmpty()) {
+            SettingsActionResult.Success(message = "Signed out (${result.contactsDeleted} contacts removed).")
+        } else {
+            SettingsActionResult.Failure(reason = criticalErrors.joinToString())
         }
     }
 

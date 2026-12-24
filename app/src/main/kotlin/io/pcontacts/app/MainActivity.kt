@@ -38,11 +38,9 @@ import androidx.core.net.toUri
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import io.pcontacts.app.account.LogoutHelper
-import io.pcontacts.app.account.MissingContactsPermissionException
 import io.pcontacts.app.account.PROTON_ACCOUNT_TYPE
 import io.pcontacts.app.advisories.AdvisoryBootstrap
 import io.pcontacts.app.auth.LoginActivity
-import io.pcontacts.app.logging.AndroidLogcatSink
 import io.pcontacts.app.notifications.SyncNotifier
 import io.pcontacts.app.notifications.VulnerabilityNotice
 import io.pcontacts.app.permissions.ContactsPermissionBanner
@@ -57,7 +55,6 @@ import io.pcontacts.app.settings.startActivityIfAvailable
 import io.pcontacts.app.sync.SyncRequests
 import io.pcontacts.app.ui.PcontactsTheme
 import io.pcontacts.app.verification.HumanVerificationLauncher
-import io.pcontacts.core.logging.RedactingLogger
 import io.pcontacts.core.storage.SharedPreferencesUserPreferences
 import io.pcontacts.core.sync.AuthBootstrap
 import io.pcontacts.core.sync.contacts.SyncBootstrap
@@ -344,9 +341,7 @@ class MainActivity : ComponentActivity() {
     /**
      * First start after a 1.x install: the old session went with its purged secret file (ADR-0009)
      * and cannot be carried over, so the stale account is signed out here, before the screen is
-     * decided, and the sign-in screen says why. Without Contacts access the sign-out cannot run;
-     * the account then stays until the permission arrives (in-app grant or the system page).
-     * Returns true when a sign-out was started.
+     * decided, and the sign-in screen says why. Returns true when a sign-out was started.
      */
     private fun signOutAfterStorageUpgradeIfNeeded(): Boolean {
         if (upgradeSignOutRunning) return false
@@ -355,12 +350,7 @@ class MainActivity : ComponentActivity() {
         storageUpgradeNotice = true
         upgradeSignOutRunning = true
         lifecycleScope.launch {
-            try {
-                LogoutHelper(this@MainActivity).signOut(account)
-            } catch (e: MissingContactsPermissionException) {
-                RedactingLogger(tag = "Main", sink = AndroidLogcatSink())
-                    .warn(e) { "storage-upgrade sign-out skipped: no Contacts access" }
-            }
+            LogoutHelper(this@MainActivity).signOut(account)
             upgradeSignOutRunning = false
             onSignedOutFromSettings()
         }

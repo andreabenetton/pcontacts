@@ -12,6 +12,7 @@ import android.provider.ContactsContract
 import androidx.test.core.app.ApplicationProvider
 import io.pcontacts.app.contacts.RecordingProvider
 import io.pcontacts.app.sync.SyncRunGate
+import io.pcontacts.core.sync.auth.LogoutOrchestrator
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +20,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -34,19 +35,24 @@ class LogoutHelperTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
 
     /**
-     * On a device the acquire throws a SecurityException when Contacts access is missing; the
-     * 1.x→2.0 upgrade sign-out and the Settings sign-out handle only the typed exception.
+     * Review 2026-12-24: without Contacts access the sign-out was refused, so someone who had
+     * revoked the permission could not end the session or wipe the secrets. It runs now, and
+     * never asks the provider: on a device that acquire throws a SecurityException.
      */
-    @Test fun sign_out_without_contacts_access_reports_the_missing_permission() {
-        // A provider is reachable, so only the permission check can stop the sign-out.
-        Robolectric.buildContentProvider(RecordingProvider::class.java).create(ContactsContract.AUTHORITY)
+    @Test fun sign_out_without_contacts_access_still_runs_and_leaves_the_contacts_to_android() = runBlocking {
+        val provider = Robolectric.buildContentProvider(RecordingProvider::class.java)
+            .create(ContactsContract.AUTHORITY)
+            .get()
         shadowOf(app).denyPermissions(Manifest.permission.WRITE_CONTACTS)
-        val helper = LogoutHelper(app, ioDispatcher = Dispatchers.Unconfined)
         val account = Account("user@proton.me", PROTON_ACCOUNT_TYPE)
+        AccountManager.get(app).addAccountExplicitly(account, null, null)
+        val helper = LogoutHelper(app, ioDispatcher = Dispatchers.Unconfined)
 
-        assertThrows(MissingContactsPermissionException::class.java) {
-            runBlocking { helper.signOut(account) }
-        }
+        val result = helper.signOut(account)
+
+        assertEquals(0, result.contactsDeleted)
+        assertFalse(LogoutOrchestrator.LOGOUT_ERR_CONTACTS in result.errors)
+        assertEquals("the provider is not touched", 0, provider.deletes)
     }
 
     /**
