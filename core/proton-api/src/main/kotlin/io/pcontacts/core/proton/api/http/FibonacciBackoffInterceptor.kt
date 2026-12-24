@@ -4,7 +4,7 @@
 package io.pcontacts.core.proton.api.http
 
 import io.pcontacts.core.logging.Logger
-import io.pcontacts.core.logging.NoOpSink
+import io.pcontacts.core.logging.ProcessLogSink
 import io.pcontacts.core.logging.RedactingLogger
 import okhttp3.Interceptor
 import okhttp3.Response
@@ -29,7 +29,7 @@ class FibonacciBackoffInterceptor(
     private val maxRetries: Int = DEFAULT_MAX_RETRIES,
     private val sleeper: (Long) -> Unit = { Thread.sleep(it) },
     private val clock: () -> Long = System::currentTimeMillis,
-    private val logger: Logger = RedactingLogger(tag = "Backoff", sink = NoOpSink)
+    private val logger: Logger = RedactingLogger(tag = "Backoff", sink = ProcessLogSink)
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {

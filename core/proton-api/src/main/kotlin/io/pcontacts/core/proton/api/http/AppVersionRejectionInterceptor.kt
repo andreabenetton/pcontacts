@@ -4,7 +4,7 @@
 package io.pcontacts.core.proton.api.http
 
 import io.pcontacts.core.logging.Logger
-import io.pcontacts.core.logging.NoOpSink
+import io.pcontacts.core.logging.ProcessLogSink
 import io.pcontacts.core.logging.RedactingLogger
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
@@ -40,7 +40,7 @@ import java.io.IOException
  */
 class AppVersionRejectionInterceptor(
     private val maxPeekBytes: Long = DEFAULT_MAX_PEEK_BYTES,
-    private val logger: Logger = RedactingLogger(tag = "AppVersion", sink = NoOpSink)
+    private val logger: Logger = RedactingLogger(tag = "AppVersion", sink = ProcessLogSink)
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {

@@ -4,7 +4,7 @@
 package io.pcontacts.core.proton.api.http
 
 import io.pcontacts.core.logging.Logger
-import io.pcontacts.core.logging.NoOpSink
+import io.pcontacts.core.logging.ProcessLogSink
 import io.pcontacts.core.logging.RedactingLogger
 import io.pcontacts.core.proton.api.InMemorySession
 import io.pcontacts.core.proton.api.auth.ProtonAuthApi
@@ -37,7 +37,7 @@ class TokenRefresher(
     private val mutableSession: InMemorySession,
     private val getRefreshToken: () -> String?,
     private val onTokensRefreshed: (accessToken: String, refreshToken: String) -> Unit,
-    private val logger: Logger = RedactingLogger(tag = "TokenRefresh", sink = NoOpSink)
+    private val logger: Logger = RedactingLogger(tag = "TokenRefresh", sink = ProcessLogSink)
 ) {
     private val lock = ReentrantLock()
 
