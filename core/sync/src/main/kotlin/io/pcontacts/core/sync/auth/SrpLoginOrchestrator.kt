@@ -135,6 +135,21 @@ class SrpLoginOrchestrator(
 
     suspend fun login(username: String, password: CharArray): LoginResult = try {
         loginInternal(username, password)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (t: Throwable) {
+        // The last net (review 2026-12-24): an `auth/info` answer whose modulus, salt or
+        // ephemeral does not decode, or a secret-store write that fails. Nothing caught them,
+        // and the exception took the app down from the view model's coroutine.
+        logger.error(t) { "sign-in failed outside its steps (${typesOf(t)})" }
+        try {
+            clearHalfSession()
+        } catch (e: RuntimeException) {
+            // The store itself may be what failed.
+            logger.warn(e) { "half session could not be cleared from the store" }
+            session.update(uid = null, accessToken = null)
+        }
+        LoginResult.Failed(reason = "sign_in_failed")
     } finally {
         password.fill('\u0000')
     }

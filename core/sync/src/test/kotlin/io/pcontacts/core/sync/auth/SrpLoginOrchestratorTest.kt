@@ -10,6 +10,8 @@ import io.pcontacts.core.proton.api.InMemorySession
 import io.pcontacts.core.proton.api.ProtonApiConfig
 import io.pcontacts.core.proton.api.retrofit.ProtonApiFactory
 import io.pcontacts.core.storage.InMemorySecretStore
+import io.pcontacts.core.storage.SecretStore
+import io.pcontacts.core.storage.SecretStoreWriteException
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -918,6 +920,41 @@ class SrpLoginOrchestratorTest {
         )
     }
 
+    @Test fun an_auth_info_answer_that_does_not_decode_fails_the_sign_in_and_does_not_throw() = runTest {
+        // Review 2026-12-24: the Base64 decode threw past every catch and took the app down.
+        enqueueInfoResponse(bB64 = "not base64 !!")
+        val password = "p4ssw0rd".toCharArray()
+
+        val result = newOrchestrator().login("alice@proton.test", password)
+
+        assertEquals(LoginResult.Failed(reason = "sign_in_failed"), result)
+        assertNull(secretStore.uid())
+        assertTrue(password.all { it == '\u0000' })
+    }
+
+    @Test fun a_secret_store_that_refuses_the_session_fails_the_sign_in_and_does_not_throw() = runTest {
+        enqueueInfoResponse()
+        enqueueAuthResponse(uid = "uid-success", twoFactor = 0)
+        val refusing = object : SecretStore by secretStore {
+            override fun setUid(value: String?) = throw SecretStoreWriteException("uid")
+        }
+        val orchestrator = SrpLoginOrchestrator(
+            api = api(),
+            usersApi = usersApi(),
+            srp = SrpClient(random = seededRandom()),
+            secretStore = refusing,
+            session = session,
+            serverProofVerifier = { _, _ -> true },
+            modulusVerifier = acceptAllModulus
+        )
+
+        val result = orchestrator.login("alice@proton.test", "p4ssw0rd".toCharArray())
+
+        assertEquals(LoginResult.Failed(reason = "sign_in_failed"), result)
+        assertNull("no half session is left for a sync to trip over", session.uid())
+        assertNull(secretStore.accessToken())
+    }
+
     @Test fun modulus_without_pgp_envelope_yields_modulus_unsigned() = runTest {
         enqueueRawModulusInfoResponse()
 
@@ -1253,10 +1290,12 @@ class SrpLoginOrchestratorTest {
         )
     }
 
-    private fun enqueueInfoResponse(version: Int = 4) {
+    private fun enqueueInfoResponse(
+        version: Int = 4,
+        bB64: String = Base64.getEncoder().encodeToString(serverEphemeralBytes)
+    ) {
         val modulusB64 = Base64.getEncoder().encodeToString(modulusBytes())
         val saltB64 = Base64.getEncoder().encodeToString(saltBytes)
-        val bB64 = Base64.getEncoder().encodeToString(serverEphemeralBytes)
         server.enqueue(MockResponse().setBody(
             """
             {

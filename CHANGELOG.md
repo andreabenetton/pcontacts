@@ -121,6 +121,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mark is still kept on the Proton row.
 - The first phone number and address of a contact are no longer marked
   as preferred on Proton by an unrelated edit made on the phone.
+- A sign-in answer from Proton that cannot be decoded, or a failure to
+  store the session on the phone, shows "Sign-in failed" where it used to
+  close the app.
 
 ### Internal
 
