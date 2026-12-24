@@ -42,7 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Proton since the last sync, pcontacts told its database to forget them
   in one step, which the database of those Android versions refuses. That
   sync failed, and so did every sync after it. The step is now done in
-  parts.
+  parts. The lists of unverified and unsigned contacts had the same
+  limit and came up empty beyond it; they are read in parts too.
 
 ## [2.7.0] - 2026-12-24
 

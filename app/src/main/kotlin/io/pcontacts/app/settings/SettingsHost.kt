@@ -209,29 +209,8 @@ class SettingsHost(
      * just our Proton row) for each of the supplied
      * RawContacts._ID values. Returns a map keyed by rawContactId.
      */
-    private fun resolveDisplayNames(rawIds: List<Long>): Map<Long, String?> {
-        if (rawIds.isEmpty()) return emptyMap()
-        val placeholders = rawIds.joinToString(",") { "?" }
-        val selection = "${ContactsContract.RawContacts._ID} IN ($placeholders)"
-        val args = rawIds.map { it.toString() }.toTypedArray()
-        val projection = arrayOf(
-            ContactsContract.RawContacts._ID,
-            ContactsContract.RawContacts.DISPLAY_NAME_PRIMARY
-        )
-        return activity.contentResolver.query(
-            ContactsContract.RawContacts.CONTENT_URI,
-            projection,
-            selection,
-            args,
-            null
-        )?.use { cursor ->
-            val out = HashMap<Long, String?>(rawIds.size)
-            while (cursor.moveToNext()) {
-                out[cursor.getLong(0)] = cursor.getString(1)
-            }
-            out
-        } ?: emptyMap()
-    }
+    private fun resolveDisplayNames(rawIds: List<Long>): Map<Long, String?> =
+        activity.contentResolver.displayNamesOfRawContacts(rawIds)
 
     /**
      * Opens the aggregated Contact (not just our RawContact) in
@@ -402,3 +381,26 @@ private fun ChangeOp?.toUiOperation(): QuarantinedOperation = when (this) {
     ChangeOp.DELETE -> QuarantinedOperation.DELETE
     null -> QuarantinedOperation.UNKNOWN
 }
+
+/**
+ * `DISPLAY_NAME_PRIMARY` of each of [rawIds], asked for in queries of at most
+ * [RAW_IDS_PER_QUERY] ids: the provider's SQLite takes at most 999 bound values in one statement
+ * before 3.32 (Android 11 and older), and a longer list of unverified or unsigned contacts threw
+ * (review 2026-12-24).
+ */
+internal fun ContentResolver.displayNamesOfRawContacts(rawIds: List<Long>): Map<Long, String?> {
+    val projection = arrayOf(ContactsContract.RawContacts._ID, ContactsContract.RawContacts.DISPLAY_NAME_PRIMARY)
+    val out = HashMap<Long, String?>(rawIds.size)
+    for (chunk in rawIds.chunked(RAW_IDS_PER_QUERY)) {
+        val selection = "${ContactsContract.RawContacts._ID} IN (${chunk.joinToString(",") { "?" }})"
+        val args = chunk.map { it.toString() }.toTypedArray()
+        query(ContactsContract.RawContacts.CONTENT_URI, projection, selection, args, null)?.use { cursor ->
+            while (cursor.moveToNext()) {
+                out[cursor.getLong(0)] = cursor.getString(1)
+            }
+        }
+    }
+    return out
+}
+
+private const val RAW_IDS_PER_QUERY = 900
