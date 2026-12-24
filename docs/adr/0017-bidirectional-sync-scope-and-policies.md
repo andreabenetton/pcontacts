@@ -5,7 +5,7 @@
 
 # ADR-0017: Bidirectional sync — scope and policies
 
-- **Status:** Accepted (amended 2026-09-22 three times, 2026-10-01, 2026-10-07, 2026-10-14 twice, 2026-10-15 three times, 2026-11-17, 2026-11-18 four times, 2026-12-24 four times — see *Amendments* at the end)
+- **Status:** Accepted (amended 2026-09-22 three times, 2026-10-01, 2026-10-07, 2026-10-14 twice, 2026-10-15 three times, 2026-11-17, 2026-11-18 four times, 2026-12-24 five times — see *Amendments* at the end)
 - **Date:** 2026-05-24
 - **Deciders:** project owner
 - **Related:** ADR-0006 (MVP read-only), ADR-0007 (client-side decrypt), ADR-0008 (Room mapping), ADR-0009 (secrets storage), ADR-0010 (ContactsContract write strategy), ADR-0014 (modulus pinning), ADR-0018 (at-rest protection of the merge base)
@@ -919,3 +919,30 @@ holds it". More exactly:
   that still holds the batch posts it again. The first run that holds nothing removes it.
 - A deletion that already failed once and waits for its retry counts toward the batch like one
   that is due for the first time.
+
+## Amendment (2026-12-24, fifth): a deletion that cannot be compared waits for the user
+
+The 2026-10-01 amendment compared Proton's copy with the merge base before a queued delete was
+sent, and ended: "without a server answer or a base there is nothing to compare, and the delete
+goes ahead as before". That sentence is withdrawn. A second review of 2.7.0 (2026-12-24) pointed
+out that it read the absence of evidence as "unchanged", where an update with no base already
+ends as a conflict.
+
+- **Unknown is held.** With no merge base, one that cannot be opened (a replaced Keystore key, a
+  damaged record), or a Proton copy the app cannot read, the delete is not sent. The mapping
+  becomes a conflict with the reason `UNCHECKED_DELETE_CONFLICT`, the queued delete is removed in
+  the same transaction (ADR-0029), and Settings asks: delete it anyway, or keep Proton's version
+  and put it back on the phone.
+- **A confirmed delete goes.** "Delete anyway" (for this conflict, for a contact edited on Proton,
+  and "Delete from Proton" for a row that vanished here) queues a delete marked
+  `OutboxEntity.CONFIRMED_DELETE`. It is sent even when nothing can be compared; when a
+  comparison is possible and shows a new change on Proton, it is held again. The tombstone, read
+  again on every run, leaves a queued delete and its mark as they are.
+- **A lost mapping is rebuilt first.** A deleted row whose mapping is gone (ADR-0022) gets a bare
+  mapping when its delete is queued, so the question has a row to be recorded on.
+- **The held delete is one transaction.** For a contact changed on Proton, the new merge base,
+  the conflict and the removal of the queued delete commit together: a run stopped after the base
+  alone was saved used to send the delete on its next attempt.
+
+`[A]` unchanged from 2026-10-01: Proton offers no conditional delete, so a change made on Proton
+between the check and the delete request is still lost; the window is one request long.

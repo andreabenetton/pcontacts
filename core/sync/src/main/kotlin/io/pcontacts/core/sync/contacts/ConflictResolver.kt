@@ -28,6 +28,18 @@ const val LOCAL_REMOVED_CONFLICT = "conflict: removed on this phone"
  */
 const val SERVER_EDITED_CONFLICT = "conflict: edited on Proton after it was deleted here"
 
+/**
+ * The mapping's `lastError` when the push of a local deletion could not tell whether the
+ * contact changed on Proton: no merge base, one that cannot be opened, or a Proton copy that
+ * cannot be read. Unknown is not "unchanged": the delete is held back and the user decides
+ * (ADR-0029, ADR-0017 2026-12-24 amendment).
+ */
+const val UNCHECKED_DELETE_CONFLICT = "conflict: deleted here, Proton's copy could not be checked"
+
+/** A deletion made on this phone and held back for the user's decision, for either reason. */
+fun isHeldDeleteConflict(lastError: String?): Boolean =
+    lastError == SERVER_EDITED_CONFLICT || lastError == UNCHECKED_DELETE_CONFLICT
+
 /** Why [UNVERIFIED_CONFLICT] was set, as the push's conflict reason. */
 internal const val UNVERIFIED_REASON = "Proton's copy failed its signature check"
 
@@ -67,10 +79,10 @@ internal suspend fun resolveConflict(
 ) = inTransaction {
     val mapping = contactMapDao.findByProtonId(protonContactId)
     val serverDeleted = mapping?.lastError == SERVER_DELETED_CONFLICT
-    val serverEdited = mapping?.lastError == SERVER_EDITED_CONFLICT
-    val localRemoved = mapping?.lastError == LOCAL_REMOVED_CONFLICT || serverEdited
+    val heldDelete = isHeldDeleteConflict(mapping?.lastError)
+    val localRemoved = mapping?.lastError == LOCAL_REMOVED_CONFLICT || heldDelete
     // "Delete anyway" is a confirmed deletion that already had its grace hour: it goes on the next run.
-    val deleteQueuedAt = if (serverEdited) now - ContactWriteEngine.GRACE_PERIOD_MS else now
+    val deleteQueuedAt = if (heldDelete) now - ContactWriteEngine.GRACE_PERIOD_MS else now
     contactMapDao.resolveConflict(protonContactId)
     when {
         useLocal && serverDeleted -> {
@@ -91,7 +103,13 @@ internal suspend fun resolveConflict(
             )
             outboxDao.enqueue(localId, OutboxEntity.OpType.CREATE, "", now)
         }
-        useLocal && localRemoved -> outboxDao.enqueue(protonContactId, OutboxEntity.OpType.DELETE, "", deleteQueuedAt)
+        // The user was asked and chose to delete: the mark lets it go where nothing can be compared.
+        useLocal && localRemoved -> outboxDao.enqueue(
+            protonContactId,
+            OutboxEntity.OpType.DELETE,
+            OutboxEntity.CONFIRMED_DELETE,
+            deleteQueuedAt
+        )
         useLocal -> outboxDao.enqueue(protonContactId, OutboxEntity.OpType.FORCE_UPDATE, "", now)
         else -> {
             outboxDao.deleteByContact(protonContactId)

@@ -249,10 +249,11 @@ class ContactWriteEngine(
         // A create recorded as far as its mapping: the CREATE left over goes, the deletion is ordinary.
         val leftover = outboxDao.findLive(localId)?.takeIf { it.opType == OutboxEntity.OpType.CREATE }
         leftover?.let { outboxDao.deleteById(it.id) }
-        if (contactMapDao.findByProtonId(protonId)?.lastError == SERVER_EDITED_CONFLICT) {
+        if (isHeldDeleteConflict(contactMapDao.findByProtonId(protonId)?.lastError)) {
             // The tombstone is read again on every run while the user decides whether to delete
-            // a contact Proton changed meanwhile: it is the question, not a new deletion
-            // (ADR-0017, 2026-10-01). A delete queued again by an earlier run goes too.
+            // a contact Proton changed meanwhile, or one that could not be compared: it is the
+            // question, not a new deletion (ADR-0017, 2026-10-01). A delete queued again by an
+            // earlier run goes too.
             outboxDao.findLive(protonId)
                 ?.takeIf { it.opType == OutboxEntity.OpType.DELETE }
                 ?.let { outboxDao.deleteById(it.id) }
@@ -263,6 +264,11 @@ class ContactWriteEngine(
         val failedDelete = outboxDao.findByContact(protonId)
             .any { it.quarantined && it.opType == OutboxEntity.OpType.DELETE }
         if (failedDelete) return EnqueueResult.SKIPPED
+        // A row whose mapping was lost (ADR-0022) has no merge base either, so its delete will
+        // be held for the user: the question needs a mapping to be recorded on (ADR-0029).
+        if (contactMapDao.findByProtonId(protonId) == null) {
+            contactMapDao.upsert(rebuiltMapping(protonId, dc.rawContactId))
+        }
         return outboxDao.enqueue(protonId, OutboxEntity.OpType.DELETE, "", now).toResult()
     }
 
@@ -420,6 +426,7 @@ class ContactWriteEngine(
                     WriteReport(pushed = 1, deleted = 1)
                 }
                 is DeleteCheck.Edited -> serverEditedConflict(entry, check.server)
+                DeleteCheck.Unknown -> uncheckedDeleteConflict(entry)
                 DeleteCheck.Unchanged -> {
                     val response = contactsApi.deleteContacts(BulkDeleteRequest(ids = listOf(entry.protonContactId)))
                     requireItemAccepted(response, entry.protonContactId)
@@ -572,26 +579,32 @@ class ContactWriteEngine(
         object Gone : DeleteCheck
         object Unchanged : DeleteCheck
 
+        /** Nothing to compare Proton's copy with, or no readable copy: not known to be unchanged. */
+        object Unknown : DeleteCheck
+
         /** Changed on Proton since the merge base; [server] is what Proton holds now. */
         class Edited(val server: DecryptedContact) : DeleteCheck
     }
 
     /**
      * What Proton holds before a local deletion is pushed (ADR-0017, 2026-10-01): the contact
-     * gone (see [isGoneOnProton]), changed since the merge base, or unchanged. Without a server
-     * answer or a base there is nothing to compare, and the delete goes ahead as before.
+     * gone (see [isGoneOnProton]), changed since the merge base, or unchanged. Without a readable
+     * server copy or a base there is nothing to compare: that is [DeleteCheck.Unknown], and the
+     * delete waits for the user (ADR-0029) unless the user already confirmed it when asked
+     * ([OutboxEntity.CONFIRMED_DELETE]). It used to go ahead (review 2026-12-24).
      */
     private suspend fun checkBeforeDelete(entry: OutboxEntity): DeleteCheck {
         val id = entry.protonContactId
+        val unknown = if (entry.payloadHash == OutboxEntity.CONFIRMED_DELETE) DeleteCheck.Unchanged else DeleteCheck.Unknown
         val server = try {
             fetchServerContact(id)
         } catch (e: HttpException) {
             if (isGoneOnProton(e)) return DeleteCheck.Gone
             throw e
-        } ?: return DeleteCheck.Unchanged
+        } ?: return unknown
         val base = MergeBaseCodec.load(mergeBases, id)
         val current = MergeBaseCodec.canonical(server)
-        if (base == null || current == null) return DeleteCheck.Unchanged
+        if (base == null || current == null) return unknown
         val photoNow = current.serverPhotoHash ?: current.photo?.let { PhotoHash.of(it.data) }
         val fieldsChanged = !ContactPatch.diff(base, current.copy(photo = null)).isEmpty
         if (!fieldsChanged && photoNow == base.serverPhotoHash) return DeleteCheck.Unchanged
@@ -610,6 +623,16 @@ class ContactWriteEngine(
             // Proton's state becomes the base: "delete anyway" then passes the check unless it changes again.
             MergeBaseCodec.save(mergeBases, entry.protonContactId, server)
             contactMapDao.markConflict(entry.protonContactId, SERVER_EDITED_CONFLICT)
+            outboxDao.deleteById(entry.id)
+        }
+        return WriteReport(conflicted = 1)
+    }
+
+    /** Whether Proton's copy changed cannot be told: the delete is held back and the user decides. */
+    private suspend fun uncheckedDeleteConflict(entry: OutboxEntity): WriteReport {
+        logger.warn { "pushDelete: nothing to compare Proton's copy with; held idTag=${entry.protonContactId.hashCode()}" }
+        inTransaction {
+            contactMapDao.markConflict(entry.protonContactId, UNCHECKED_DELETE_CONFLICT)
             outboxDao.deleteById(entry.id)
         }
         return WriteReport(conflicted = 1)

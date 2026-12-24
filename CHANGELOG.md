@@ -194,6 +194,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stopped the app between the two, the next sync saw nothing to ask
   about and deleted the contact. Both are now written together
   (ADR-0029).
+- **A deletion pcontacts cannot check no longer goes through unasked.**
+  Before a contact deleted on the phone is deleted from Proton,
+  pcontacts compares Proton's copy with what it saw at the last sync.
+  When it had nothing to compare with (the saved state missing or
+  unreadable, or Proton's copy unreadable) it deleted anyway. It now
+  holds the deletion and asks in Settings: delete it anyway, or keep
+  Proton's version and put it back on the phone (ADR-0029, ADR-0017).
 
 ### Internal
 

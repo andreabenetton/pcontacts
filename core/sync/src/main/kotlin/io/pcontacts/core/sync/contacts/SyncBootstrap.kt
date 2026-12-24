@@ -450,7 +450,7 @@ object SyncBootstrap {
         account: Account? = null
     ) {
         val db = DatabaseFactory.create(context.applicationContext)
-        val deletedHere = db.contactMapDao().findByProtonId(protonContactId)?.lastError == SERVER_EDITED_CONFLICT
+        val deletedHere = isHeldDeleteConflict(db.contactMapDao().findByProtonId(protonContactId)?.lastError)
         resolveConflict(db.contactMapDao(), db.outboxDao(), protonContactId, useLocal, System.currentTimeMillis()) {
             db.withTransaction { it() }
         }

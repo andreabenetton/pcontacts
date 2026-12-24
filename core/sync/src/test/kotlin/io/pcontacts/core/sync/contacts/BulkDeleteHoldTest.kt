@@ -4,7 +4,10 @@
 package io.pcontacts.core.sync.contacts
 
 import io.pcontacts.core.protoncontacts.ContactSerializer
+import io.pcontacts.core.protoncontacts.DecryptedContact
+import io.pcontacts.core.storage.InMemoryMergeBaseStore
 import io.pcontacts.core.storage.db.entity.OutboxEntity
+import io.pcontacts.core.sync.contacts.merge.MergeBaseCodec
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -39,9 +42,26 @@ class BulkDeleteHoldTest {
         serializer = ContactSerializer(encryptOp = { error("a delete encrypts nothing") }),
         outboxDao = outbox,
         contactMapDao = WriteFakeContactMapDao(),
+        // Every contact is on Proton as it was at the last sync: the check before a delete passes.
+        mergeBases = InMemoryMergeBaseStore().also { bases ->
+            outbox.entries.values.forEach { entry ->
+                MergeBaseCodec.save(bases, entry.protonContactId, unchanged(entry.protonContactId))
+            }
+        },
+        fetchServerContact = { unchanged(it) },
         bulkDeleteApprovedAt = { approvedAt },
         clock = { now }
     ).push()
+
+    private fun unchanged(id: String) = DecryptedContact(
+        protonContactId = id,
+        protonUid = null,
+        fullName = "Alice",
+        emails = emptyList(),
+        verified = true,
+        cardCount = 2,
+        unverifiedCardCount = 0
+    )
 
     private suspend fun outboxOf(vararg entries: OutboxEntity) = WriteFakeOutboxDao().also { dao ->
         entries.forEach { dao.insert(it) }

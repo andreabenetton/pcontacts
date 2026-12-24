@@ -128,6 +128,39 @@ class ConflictResolverTest {
         assertTrue(queued.createdAt + ContactWriteEngine.GRACE_PERIOD_MS <= now)
     }
 
+    @Test fun a_delete_the_user_confirms_is_marked_as_confirmed() = runTest {
+        conflicted()
+        contactMap.markConflict("ct-1", SERVER_EDITED_CONFLICT)
+
+        resolveConflict(contactMap, outbox, "ct-1", useLocal = true, now = 10L)
+
+        assertEquals(OutboxEntity.CONFIRMED_DELETE, outbox.findLive("ct-1")!!.payloadHash)
+    }
+
+    @Test fun a_delete_that_could_not_be_checked_and_use_local_deletes_anyway() = runTest {
+        conflicted()
+        contactMap.markConflict("ct-1", UNCHECKED_DELETE_CONFLICT)
+
+        val now = 10 * ContactWriteEngine.GRACE_PERIOD_MS
+        resolveConflict(contactMap, outbox, "ct-1", useLocal = true, now = now)
+
+        val queued = outbox.findLive("ct-1")!!
+        assertEquals(OutboxEntity.OpType.DELETE, queued.opType)
+        assertEquals(OutboxEntity.CONFIRMED_DELETE, queued.payloadHash)
+        assertTrue(queued.createdAt + ContactWriteEngine.GRACE_PERIOD_MS <= now)
+        assertNull(contactMap.findByProtonId("ct-1")!!.lastError)
+    }
+
+    @Test fun a_delete_that_could_not_be_checked_and_use_server_keeps_it() = runTest {
+        conflicted()
+        contactMap.markConflict("ct-1", UNCHECKED_DELETE_CONFLICT)
+
+        resolveConflict(contactMap, outbox, "ct-1", useLocal = false, now = 10L)
+
+        assertNull(outbox.findLive("ct-1"))
+        assertEquals("", contactMap.findByProtonId("ct-1")!!.contentHash)
+    }
+
     @Test fun edited_on_proton_after_a_delete_here_and_use_server_keeps_it() = runTest {
         conflicted()
         contactMap.markConflict("ct-1", SERVER_EDITED_CONFLICT)

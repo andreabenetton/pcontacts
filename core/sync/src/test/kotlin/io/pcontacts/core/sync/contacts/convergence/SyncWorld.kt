@@ -27,10 +27,10 @@ import io.pcontacts.core.sync.contacts.DecryptedContactToRow
 import io.pcontacts.core.sync.contacts.DetailFakeContactMapDao
 import io.pcontacts.core.sync.contacts.NoLabelsApi
 import io.pcontacts.core.sync.contacts.RowToDecryptedContact
-import io.pcontacts.core.sync.contacts.SERVER_EDITED_CONFLICT
 import io.pcontacts.core.sync.contacts.WriteFakeOutboxDao
 import io.pcontacts.core.sync.contacts.cancelPendingDelete
 import io.pcontacts.core.sync.contacts.discardQuarantinedChange
+import io.pcontacts.core.sync.contacts.isHeldDeleteConflict
 import io.pcontacts.core.sync.contacts.merge.MergeBaseCodec
 import io.pcontacts.core.sync.contacts.resolveConflict
 import kotlinx.coroutines.CancellationException
@@ -182,7 +182,7 @@ internal class SyncWorld(seed: Long) {
         for (id in conflictIds()) {
             if (!all && rng.nextInt(QUESTION_ODDS) != 0) continue
             mapStore.findByProtonId(id)?.let { mapping -> contended += markerOfMapping(mapping) }
-            val deletedHere = mapStore.findByProtonId(id)?.lastError == SERVER_EDITED_CONFLICT
+            val deletedHere = isHeldDeleteConflict(mapStore.findByProtonId(id)?.lastError)
             val useLocal = rng.nextBoolean()
             faults.note("user answers $id ${mapStore.findByProtonId(id)?.lastError} useLocal=$useLocal")
             resolveConflict(contactMap, outbox, id, useLocal, now) { it() }

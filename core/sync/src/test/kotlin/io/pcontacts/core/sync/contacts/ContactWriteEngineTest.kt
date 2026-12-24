@@ -246,7 +246,9 @@ class ContactWriteEngineTest {
             api,
             outbox,
             contactMap,
-            clock = { 1_700_000_000L + ContactWriteEngine.GRACE_PERIOD_MS + 1L }
+            clock = { 1_700_000_000L + ContactWriteEngine.GRACE_PERIOD_MS + 1L },
+            serverContacts = mapOf("ct-1" to sampleContact("ct-1")),
+            bases = mapOf("ct-1" to sampleContact("ct-1"))
         )
         val report = engine.push()
 
@@ -2500,6 +2502,157 @@ class ContactWriteEngineTest {
         assertTrue(outbox.entries.isEmpty())
     }
 
+    @Test fun a_delete_with_no_merge_base_is_held_back_for_the_user() = runTest {
+        // Review 2026-12-24 (H2): with nothing to compare, the delete used to go ahead.
+        val api = WriteFakeApi()
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+        queuedDelete(outbox)
+        val engine = newEngine(api, outbox, contactMap, serverContacts = mapOf("ct-1" to sampleContact("ct-1")))
+
+        val report = engine.push(testAccount)
+
+        assertNull("the delete is not sent", api.lastDeleteRequest)
+        assertEquals(1, report.conflicted)
+        assertEquals(UNCHECKED_DELETE_CONFLICT, contactMap.findByProtonId("ct-1")!!.lastError)
+        assertTrue(outbox.entries.isEmpty())
+    }
+
+    @Test fun a_delete_whose_merge_base_cannot_be_read_is_held_back_for_the_user() = runTest {
+        val api = WriteFakeApi()
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        val mergeBases = InMemoryMergeBaseStore()
+        contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+        queuedDelete(outbox)
+        mergeBases.save("ct-1", "not a stored contact".toByteArray())
+        val engine = newEngine(
+            api,
+            outbox,
+            contactMap,
+            serverContacts = mapOf("ct-1" to sampleContact("ct-1")),
+            mergeBases = mergeBases
+        )
+
+        val report = engine.push(testAccount)
+
+        assertNull("the delete is not sent", api.lastDeleteRequest)
+        assertEquals(1, report.conflicted)
+        assertEquals(UNCHECKED_DELETE_CONFLICT, contactMap.findByProtonId("ct-1")!!.lastError)
+    }
+
+    @Test fun a_delete_of_a_contact_whose_proton_copy_cannot_be_read_is_held_back_for_the_user() = runTest {
+        val api = WriteFakeApi()
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+        queuedDelete(outbox)
+        val engine = newEngine(
+            api,
+            outbox,
+            contactMap,
+            bases = mapOf("ct-1" to sampleContact("ct-1")),
+            fetchServerContact = { null }
+        )
+
+        val report = engine.push(testAccount)
+
+        assertNull("the delete is not sent", api.lastDeleteRequest)
+        assertEquals(1, report.conflicted)
+        assertEquals(UNCHECKED_DELETE_CONFLICT, contactMap.findByProtonId("ct-1")!!.lastError)
+    }
+
+    @Test fun a_delete_the_user_confirmed_is_sent_even_with_nothing_to_compare() = runTest {
+        val api = WriteFakeApi()
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+        outbox.insert(
+            OutboxEntity(
+                protonContactId = "ct-1",
+                opType = OutboxEntity.OpType.DELETE,
+                payloadHash = OutboxEntity.CONFIRMED_DELETE,
+                createdAt = 0L
+            )
+        )
+        val engine = newEngine(api, outbox, contactMap, serverContacts = mapOf("ct-1" to sampleContact("ct-1")))
+
+        val report = engine.push(testAccount)
+
+        assertEquals(1, report.deleted)
+        assertNotNull(api.lastDeleteRequest)
+    }
+
+    @Test fun a_confirmed_delete_of_a_contact_edited_on_proton_since_is_still_held_back() = runTest {
+        val api = WriteFakeApi()
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+        outbox.insert(
+            OutboxEntity(
+                protonContactId = "ct-1",
+                opType = OutboxEntity.OpType.DELETE,
+                payloadHash = OutboxEntity.CONFIRMED_DELETE,
+                createdAt = 0L
+            )
+        )
+        val base = sampleContact("ct-1")
+        val engine = newEngine(
+            api,
+            outbox,
+            contactMap,
+            serverContacts = mapOf("ct-1" to base.copy(notes = listOf("added on the web"))),
+            bases = mapOf("ct-1" to base)
+        )
+
+        val report = engine.push(testAccount)
+
+        assertNull(api.lastDeleteRequest)
+        assertEquals(1, report.conflicted)
+        assertEquals(SERVER_EDITED_CONFLICT, contactMap.findByProtonId("ct-1")!!.lastError)
+    }
+
+    @Test fun detectChanges_a_deleted_row_awaiting_the_unchecked_delete_decision_queues_no_delete() = runTest {
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+        contactMap.markConflict("ct-1", UNCHECKED_DELETE_CONFLICT)
+        val engine = newEngine(
+            outbox = outbox,
+            contactMap = contactMap,
+            dirtyContacts = listOf(DirtyContact(100L, "ct-1", isDirty = false, isDeleted = true))
+        )
+
+        engine.detectChanges(testAccount)
+
+        assertTrue("the tombstone is the question, not a new deletion", outbox.entries.isEmpty())
+    }
+
+    @Test fun a_deleted_row_whose_mapping_was_lost_gets_one_so_its_held_delete_can_ask() = runTest {
+        val api = WriteFakeApi()
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        val engine = newEngine(
+            api,
+            outbox,
+            contactMap,
+            dirtyContacts = listOf(DirtyContact(100L, "ct-1", isDirty = false, isDeleted = true)),
+            serverContacts = mapOf("ct-1" to sampleContact("ct-1")),
+            clock = { 1L + ContactWriteEngine.GRACE_PERIOD_MS + 1 }
+        )
+        engine.detectChanges(testAccount)
+        outbox.entries.values.single().let { outbox.entries[it.id] = it.copy(createdAt = 0L) }
+
+        val report = engine.push(testAccount)
+
+        assertNull("the delete is not sent", api.lastDeleteRequest)
+        assertEquals(1, report.conflicted)
+        val mapping = contactMap.findByProtonId("ct-1")!!
+        assertEquals(UNCHECKED_DELETE_CONFLICT, mapping.lastError)
+        assertEquals(100L, mapping.androidRawContactId)
+    }
+
     @Test fun a_delete_undone_on_the_phone_is_dropped_without_a_request() = runTest {
         val api = WriteFakeApi()
         val outbox = WriteFakeOutboxDao()
@@ -2696,7 +2849,13 @@ class ContactWriteEngineTest {
                 createdAt = 0L
             )
         )
-        val engine = newEngine(api, outbox, contactMap)
+        val engine = newEngine(
+            api,
+            outbox,
+            contactMap,
+            serverContacts = mapOf("ct-1" to sampleContact("ct-1")),
+            bases = mapOf("ct-1" to sampleContact("ct-1"))
+        )
 
         val report = engine.push(testAccount)
 
@@ -2723,7 +2882,9 @@ class ContactWriteEngineTest {
             api,
             outbox,
             contactMap,
-            clock = { 1L + ContactWriteEngine.GRACE_PERIOD_MS + 1 }
+            clock = { 1L + ContactWriteEngine.GRACE_PERIOD_MS + 1 },
+            serverContacts = mapOf("ct-1" to sampleContact("ct-1")),
+            bases = mapOf("ct-1" to sampleContact("ct-1"))
         )
 
         val report = engine.push()
