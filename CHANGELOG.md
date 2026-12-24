@@ -10,6 +10,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **"Allow screenshots" applies while its menu is still open.** After the
+  box was ticked on the sign-in screen, captures stayed blocked until the
+  menu closed: the menu is a window of its own and kept the protection it
+  opened with. It now follows the tick at once.
+
 ## [2.8.0] - 2026-12-24
 
 ### Security

@@ -47,6 +47,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.graphics.drawable.toBitmap
 
 /** The app bar every inner screen uses: a title and the platform back arrow. */
@@ -80,8 +82,15 @@ private fun ScreenshotMenu(switch: ScreenshotSwitch) {
         IconButton(onClick = { open = true }) {
             Icon(imageVector = Icons.Filled.MoreVert, contentDescription = stringResource(R.string.topbar_more_a11y))
         }
-        // Stays open on a tap, so the new state is seen.
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        // Stays open on a tap, so the new state is seen. The menu is a window of its own, which
+        // took the screen's protection as it was when the menu opened and kept it after the tap:
+        // it is given the switch's state, which it follows at once.
+        val capture = if (switch.allowed) SecureFlagPolicy.SecureOff else SecureFlagPolicy.SecureOn
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            properties = PopupProperties(focusable = true, securePolicy = capture)
+        ) {
             DropdownMenuItem(
                 text = {
                     Column {
