@@ -162,7 +162,10 @@ class SrpLoginOrchestratorTest {
 
         val result = newOrchestrator().login("u", "p".toCharArray())
 
-        assertTrue("expected Failed(info_failed), was $result", result is LoginResult.Failed && result.reason == "info_failed")
+        assertEquals(
+            LoginResult.Failed(reason = "auth_refused", detail = "HTTP 401, code 401, /core/v4/auth/info"),
+            result
+        )
         assertEquals(2, server.requestCount)
     }
 
@@ -172,7 +175,7 @@ class SrpLoginOrchestratorTest {
 
         val result = newOrchestrator().login("u", "p".toCharArray())
 
-        assertTrue("expected Failed(info_failed), was $result", result is LoginResult.Failed && result.reason == "info_failed")
+        assertEquals(LoginResult.Failed(reason = "auth_refused", detail = "HTTP 500, /auth/v4/sessions"), result)
         assertEquals(1, server.requestCount)
         assertNull(session.uid())
         assertNull(secretStore.uid())
@@ -187,12 +190,13 @@ class SrpLoginOrchestratorTest {
         assertTrue("was $result", result is LoginResult.Failed && result.reason == "appversion_rejected")
     }
 
-    @Test fun info_call_failure_yields_info_failed_and_persists_nothing() = runTest {
+    // Issue #112: this step read "could not reach Proton" whatever Proton had answered.
+    @Test fun an_answer_to_auth_info_is_a_refusal_with_its_status_and_endpoint_and_persists_nothing() = runTest {
         server.enqueue(MockResponse().setResponseCode(500).setBody("server error"))
 
         val result = newOrchestrator().login("u", "p".toCharArray())
 
-        assertTrue("expected Failed(info_failed), was $result", result is LoginResult.Failed && result.reason == "info_failed")
+        assertEquals(LoginResult.Failed(reason = "auth_refused", detail = "HTTP 500, /core/v4/auth/info"), result)
         assertNull(secretStore.uid())
         assertNull(secretStore.accessToken())
     }
@@ -765,6 +769,58 @@ class SrpLoginOrchestratorTest {
         assertNull(secretStore.uid())
     }
 
+    // Issue #112: [V] Code 5003 is "this client version is refused" (AppVersionRejectionInterceptor).
+    // It arrives as an IOException and used to read "could not reach Proton".
+    @Test fun a_refused_client_version_at_auth_is_not_a_lost_connection() = runTest {
+        enqueueInfoResponse()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(422)
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"Code":5003,"Error":"Upgrade required"}""")
+        )
+
+        val result = newOrchestrator().login("u", "p".toCharArray())
+
+        assertTrue("was $result", result is LoginResult.Failed && result.reason == "appversion_rejected")
+    }
+
+    // A block at auth/info is HTTP 422 as well; it used to read "update pcontacts".
+    @Test fun a_block_at_auth_info_is_a_block_not_a_refused_client_version() = runTest {
+        server.enqueue(MockResponse().setResponseCode(422).setBody("""{"Code":2028,"Error":"Blocked"}"""))
+
+        val result = newOrchestrator().login("u", "p".toCharArray())
+
+        assertEquals(
+            LoginResult.Failed(reason = "auth_banned", detail = "HTTP 422, code 2028, /core/v4/auth/info"),
+            result
+        )
+    }
+
+    @Test fun a_reply_to_auth_info_that_cannot_be_read_names_the_exception_and_the_endpoint() = runTest {
+        server.enqueue(MockResponse().setBody("""{"Code":1000}"""))
+
+        val result = newOrchestrator().login("u", "p".toCharArray())
+
+        assertEquals(
+            LoginResult.Failed(reason = "auth_refused", detail = "MissingFieldException, /core/v4/auth/info"),
+            result
+        )
+    }
+
+    @Test fun a_lost_connection_at_auth_info_says_so_and_names_the_exception() = runTest {
+        (server.dispatcher as QueueDispatcher).setFailFast(
+            MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+        )
+
+        val result = newOrchestrator().login("u", "p".toCharArray())
+
+        assertTrue(
+            "expected Failed(info_failed) naming the exception, was $result",
+            result is LoginResult.Failed && result.reason == "info_failed" && result.detail.orEmpty().contains("Exception")
+        )
+    }
+
     @Test fun auth_429_is_a_refusal_not_wrong_credentials() = runTest {
         enqueueInfoResponse()
         server.enqueue(MockResponse().setResponseCode(429).setBody("""{"Code":2011,"Error":"Too many"}"""))
@@ -809,7 +865,10 @@ class SrpLoginOrchestratorTest {
 
         val result = newOrchestrator().login("u", "p".toCharArray())
 
-        assertEquals(LoginResult.Failed(reason = "auth_unreachable"), result)
+        assertTrue(
+            "expected Failed(auth_unreachable) naming the exception, was $result",
+            result is LoginResult.Failed && result.reason == "auth_unreachable" && result.detail.orEmpty().contains("Exception")
+        )
     }
 
     @Test fun auth_version_below_3_is_refused_before_any_proof_is_sent() = runTest {

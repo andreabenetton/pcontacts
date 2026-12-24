@@ -23,6 +23,7 @@ import io.pcontacts.core.proton.api.auth.InfoRequest
 import io.pcontacts.core.proton.api.auth.InfoResponse
 import io.pcontacts.core.proton.api.auth.ProtonAuthApi
 import io.pcontacts.core.proton.api.auth.TwoFactorRequest
+import io.pcontacts.core.proton.api.http.AppVersionRejectedException
 import io.pcontacts.core.proton.api.http.HumanVerificationRequiredException
 import io.pcontacts.core.proton.api.http.ProtonApiException
 import io.pcontacts.core.proton.api.httpStatusCode
@@ -391,18 +392,9 @@ class SrpLoginOrchestrator(
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
-        // [V] HTTP 400/422 from auth/info or from opening the session indicate
-        // x-pm-appversion rejection (custom client ID or version outside the
-        // accepted ones). Distinct from network/parse errors so the UI can
-        // surface "app may be outdated".
-        val httpCode = t.httpStatusCode()
-        if (httpCode == 400 || httpCode == 422) {
-            logger.warn { "session or auth/info returned HTTP $httpCode — likely x-pm-appversion rejected" }
-            Step.Abort(LoginResult.Failed(reason = "appversion_rejected"))
-        } else {
-            logger.error(t) { "opening the session or getInfo failed" }
-            Step.Abort(LoginResult.Failed(reason = "info_failed"))
-        }
+        // openSession empties the session before it asks for a new one: nothing held
+        // means that call failed, anything held means auth/info did.
+        Step.Abort(authFailure(t, firstRequest = if (session.uid() == null) SESSIONS_PATH else INFO_PATH))
     }
 
     private fun decodeAndVerifyModulus(info: InfoResponse): Step<VerifiedModulus> {
@@ -506,21 +498,33 @@ class SrpLoginOrchestrator(
     /**
      * Only Proton's wrong-password answer means wrong credentials (`[V]` PASSWORD_WRONG_ERROR
      * = 8002, WebClients api/auth.ts; loginWithFallback.ts tests `e.data.Code` alone). A lost
-     * connection says so; any other refusal carries its HTTP status and Proton code to the
-     * user, so it can be reported (issue #81: everything used to read as a wrong password).
+     * connection says so, with the exception types; any other refusal carries its HTTP status
+     * and Proton code to the user, so it can be reported (issue #81: everything used to read
+     * as a wrong password).
      * A block (`[V]` BANNED = 2028, WebClients errors.ts; `[U]` how long it lasts and whether it
      * is on the account or the network) is told apart: asking to retry soon is wrong there (#112).
+     * A refused client version (`[V]` Code 5003, AppVersionRejectionInterceptor) is not a lost
+     * connection either, though it arrives as an IOException (#112).
+     *
+     * [firstRequest] names the endpoint when the failure is one step earlier, in opening the
+     * session or in `auth/info`. That step used to read "could not reach Proton" whatever
+     * Proton had answered (#112). `[V]` HTTP 400/422 there mean the client version is refused
+     * (live 2026-12-23: 422, Code 8004 for a session asked as `android-mail@3.0.12`).
      */
-    private fun authFailure(t: Throwable): LoginResult.Failed {
+    private fun authFailure(t: Throwable, firstRequest: String? = null): LoginResult.Failed {
         val httpCode = t.httpStatusCode()
-        val refusal = protonRefusalIn(t)
         val protonCode = protonCodeIn(t)
-        logger.error(t) { "auth call failed http=$httpCode code=$protonCode" }
-        val detail = answerDetail(t, protonCode)
+        logger.error(t) { "${firstRequest ?: "auth"} call failed http=$httpCode code=$protonCode" }
+        val detail = answerDetail(t, protonCode, firstRequest)
+        val http4xx = httpCode == HTTP_BAD_REQUEST || httpCode == HTTP_UNPROCESSABLE
+        val versionRefused = isVersionRejection(t) || (firstRequest != null && http4xx)
+        val unreachable = if (firstRequest == null) "auth_unreachable" else "info_failed"
+        val lostConnection = protonRefusalIn(t) == null && t is IOException
         return when {
             protonCode == PROTON_PASSWORD_WRONG -> LoginResult.Failed(reason = "auth_failed")
             protonCode == PROTON_BANNED -> LoginResult.Failed(reason = "auth_banned", detail = detail)
-            refusal == null && t is IOException -> LoginResult.Failed(reason = "auth_unreachable")
+            versionRefused -> LoginResult.Failed(reason = "appversion_rejected", detail = detail)
+            lostConnection -> LoginResult.Failed(reason = unreachable, detail = typesOf(t))
             else -> LoginResult.Failed(reason = "auth_refused", detail = detail)
         }
     }
@@ -533,11 +537,12 @@ class SrpLoginOrchestrator(
     private fun protonCodeIn(t: Throwable): Int? =
         protonRefusalIn(t)?.protonCode ?: (t as? HttpException)?.let(::protonCodeOf)
 
-    /** Proton's answer for the user to report: HTTP status, Proton `Code`, [endpoint]; failing all, the exception type. */
+    /** Proton's answer for the user to report: HTTP status and Proton `Code`, failing both the exception types; then [endpoint]. */
     private fun answerDetail(t: Throwable, protonCode: Int?, endpoint: String? = null): String =
-        listOfNotNull(t.httpStatusCode()?.let { "HTTP $it" }, protonCode?.let { "code $it" }, endpoint)
+        listOfNotNull(t.httpStatusCode()?.let { "HTTP $it" }, protonCode?.let { "code $it" })
+            .ifEmpty { listOf(typesOf(t)) }
+            .plus(listOfNotNull(endpoint))
             .joinToString(", ")
-            .ifEmpty { t.javaClass.simpleName }
 
     /**
      * Fetches User + KeySalts, computes `keyPassword = bcrypt-SHA-512(
@@ -710,6 +715,22 @@ class SrpLoginOrchestrator(
         const val PROTON_BANNED = 2028
         const val MIN_AUTH_VERSION = 3
         const val HTTP_UNAUTHORIZED = 401
+        const val HTTP_BAD_REQUEST = 400
+        const val HTTP_UNPROCESSABLE = 422
+        const val SESSIONS_PATH = "/auth/v4/sessions"
+        const val INFO_PATH = "/core/v4/auth/info"
+        const val NAMED_CAUSES = 3
+
+        /** The exception types behind [t], outermost first: what a failure without an answer has to report. */
+        fun typesOf(t: Throwable): String = generateSequence(t) { it.cause }
+            .map { it.javaClass.simpleName }
+            .distinct()
+            .take(NAMED_CAUSES)
+            .joinToString(" < ")
+
+        // An interceptor's exception reaches a suspend call as the cause of an IOException.
+        fun isVersionRejection(t: Throwable): Boolean =
+            generateSequence(t) { it.cause }.any { it is AppVersionRejectedException }
 
         /** Replaces what [session] holds with a new unauthenticated session (ADR-0028). */
         suspend fun openSession(api: ProtonAuthApi, session: InMemorySession) {
