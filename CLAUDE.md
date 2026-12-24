@@ -19,9 +19,9 @@ This repo is:
 For implementation work, use this order:
 
 1. `docs/adr/NNNN-*.md` — architecture decisions. Contracts of the codebase.
-2. The implementation plan (lives outside the repo at `/home/user/.claude/plans/act-as-a-staff-lovely-squid.md`) — the phased roadmap, risk register, and verification plan.
+2. `docs/ROADMAP.md` and `docs/THREAT_MODEL.md` — what is planned, and the risk register. (The original implementation plan was a file outside the repo, `act-as-a-staff-lovely-squid.md`; it is not kept with the project and may be absent.)
 3. `NOTICE` — what we attribute and to whom.
-4. The Proton/WebClients reference (`https://github.com/ProtonMail/WebClients` at the pinned commit recorded in `docs/API_RESEARCH.md` once that lands) — the executable specification we port from.
+4. The Proton/WebClients reference (`https://github.com/ProtonMail/WebClients` at the pinned commit recorded in `docs/API_RESEARCH.md`) — the executable specification we port from.
 5. Existing code in this repo.
 
 Rules:
@@ -38,7 +38,7 @@ These are the load-bearing invariants. Every one corresponds to an ADR; read the
 ### License + attribution (ADR-0001)
 - License is **GPL-3.0-only**. Every source file carries an SPDX header.
 - Files materially derived from ProtonMail/WebClients carry an additional `SPDX-FileCopyrightText` line crediting Proton AG, naming the upstream file, and pinning the upstream commit.
-- New runtime dependencies must be GPL-3.0-compatible. The release build fails if they aren't (ADR-0015).
+- New runtime dependencies must be GPL-3.0-compatible. `:app:checkLicense` fails if they aren't; CI and the release workflow run it, `assembleRelease` alone does not (ADR-0015).
 
 ### Crypto strategy (ADR-0002, ADR-0013, ADR-0014)
 - All crypto is **native Kotlin** in `:core:crypto`: BouncyCastle for OpenPGP, ported SRP-6a, ported bcrypt-SHA512.
@@ -55,7 +55,7 @@ These are the load-bearing invariants. Every one corresponds to an ADR; read the
 - All secret reads/writes go through the `SecretStore` interface in `:core:storage`.
 - Direct `SharedPreferences` access outside `:core:storage` is forbidden (Android Lint rule `PcontactsSharedPreferences`).
 - Every secret (tokens, `keyPassword`, the verification token) is sealed under the Keystore AEAD key `pcontacts.kekv1` before it touches the plain preferences file `pcontacts_auth_v2`; nothing in that file is readable without the key.
-- Manifest invariants on release builds: `android:allowBackup="false"`, `android:debuggable="false"`. Asserted in a manifest-merger test.
+- Manifest invariants on release builds: `android:allowBackup="false"`, `android:debuggable="false"`. Asserted by the Gradle task `:app:verifyManifestInvariants`, which `assembleRelease` depends on.
 
 ### ContactsContract writes (ADR-0010)
 - Every write to `RawContacts` / `Data` URIs uses `?caller_is_syncadapter=true`. The helper that builds these URIs is the **only** way to construct them in `:core:contacts-writer`.
@@ -64,7 +64,7 @@ These are the load-bearing invariants. Every one corresponds to an ADR; read the
 
 ### No telemetry, no Google Services (ADR-0015)
 - No `com.google.android.gms`, no `com.google.firebase`, no analytics SDK, no remote configuration, no kill-switch.
-- The release build's dependency-license report task fails if a disallowed group, artifact, or license appears in the resolved graph.
+- `:app:checkLicense` fails if a disallowed group, artifact, or license appears in the resolved graph. It runs in CI and in the release workflow, not as part of `assembleRelease`.
 - `OkHttpClient` is constructed only in `:core:proton-api` (DNS resolver rejects hosts not matching `*.proton.me`) and in `:core:advisories` (resolver allows `api.osv.dev` only; used solely by the opt-in runtime advisory check of ADR-0025, off by default).
 - Custom Android Lint rule `PcontactsSensitiveLog` fails the build on any `android.util.Log`, `println`, or `System.out.*` call in any module outside the logging packages (`:app:lintDebug` checks every module). Use `:core:logging`'s `Logger` interface instead — the production implementation strips sensitive fields.
 
@@ -199,7 +199,7 @@ When chasing a bug across multiple commits, **do not squash the chain into a sin
 
 What MUST be cleaned up before commit:
 
-- **Diagnostic instrumentation added while chasing the bug.** Examples: `Log.d` traces sprinkled in hot paths, `println` dumps of payloads, transient `if (BuildConfig.DEBUG) { … }` shims, dispatcher constructor logs enumerating registrations. These served their purpose finding the bug; leaving them in pollutes the log surface (and, in this project, risks tripping the `pcontacts.SensitiveLog` Lint rule).
+- **Diagnostic instrumentation added while chasing the bug.** Examples: `Log.d` traces sprinkled in hot paths, `println` dumps of payloads, transient `if (BuildConfig.DEBUG) { … }` shims, dispatcher constructor logs enumerating registrations. These served their purpose finding the bug; leaving them in pollutes the log surface (and, in this project, risks tripping the `PcontactsSensitiveLog` Lint rule).
 - **Throw-away one-shot fixtures.** Hardcoded test ids, sample JSON pasted from a curl session against a live Proton account, `if (DEBUG) return early` shortcuts.
 - **Commented-out code** from earlier hypotheses.
 
@@ -207,7 +207,7 @@ What is NOT diagnostic noise (keep it):
 
 - A **warning log on a real fallback path** the production code can take (e.g., "signature verification failed for card; retaining decrypted data with isVerified=false"). That's a permanent operational signal.
 - A **catch-block log of swallowed exceptions** that previously surfaced silently. Silent swallowing is a bug magnet — the structured (non-sensitive) log is the fix.
-- A **structured info log on a one-shot startup or sync-start path** ("sync started for account=… contacts=…"). Fires once per sync, not per contact, and contains no contact content.
+- A **structured info log on a one-shot startup or sync-start path** ("sync start accountTag=… authority=…"). Fires once per sync, not per contact, and contains no contact content.
 
 Mechanically: either fold the cleanup into the same commit as the fix, OR add it as a follow-up commit before pushing the chain. Do not push diagnostic noise "to clean up later" — later rarely comes.
 
