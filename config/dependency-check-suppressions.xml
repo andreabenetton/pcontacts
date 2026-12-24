@@ -10,7 +10,7 @@
 
   Add CVEs here ONLY with justification and a re-evaluation date.
   Each suppression MUST include:
-    - The CVE identifier (or CPE for false-positive CPE matches)
+    - The advisory or CVE identifier, or a packageUrl pinned to one version
     - A <notes> element explaining WHY the CVE does not apply to this project
     - A re-evaluation date (when the suppression should be reviewed)
 
@@ -29,28 +29,12 @@
 <suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
 
     <!--
-      CVE-2024-7254 — protobuf-java recursion DoS on untrusted input.
-      The hit is on a *shaded* protobuf-javalite 3.21.8 inside the
-      `inspector.jar` packed in androidx.work:work-runtime-2.11.2.aar.
-      That inspector.jar is loaded only by Android Studio's WorkManager
-      Inspector during debugging — it is never reached at production
-      runtime. We also never parse attacker-supplied protobuf bytes; the
-      only protobuf payloads in the app are WorkManager's own internal
-      Room-backed state.
-
-      Suppress by the exact aar version of the shaded inspector jar (work-runtime 2.11.2)
-      so a future androidx.work bump invalidates the suppression and
-      forces re-evaluation. Also re-evaluate: 2027-06-01.
+      No entry at present. The last one (CVE-2024-7254, the protobuf-javalite
+      shaded into the debug-only inspector.jar of work-runtime 2.11.2) was
+      removed on 2026-12-24: it was pinned by a filePath, which the audit tasks
+      never read, so it marked that CVE as assessed on any artifact at any
+      version; work-runtime has been 2.12.0 since 2026-10-26, and osv.dev lists
+      no advisory for it. Pin an entry with a packageUrl (docs/BUILD.md).
     -->
-    <suppress>
-        <notes><![CDATA[
-            Shaded protobuf-javalite inside work-runtime-2.11.2's
-            debug-only inspector.jar; not reachable at production runtime
-            and we never parse untrusted protobuf. Re-evaluate 2027-06-01
-            or whenever work-runtime is bumped.
-        ]]></notes>
-        <filePath regex="true">.*work-runtime-2\.11\.2\.aar.*inspector\.jar.*</filePath>
-        <cve>CVE-2024-7254</cve>
-    </suppress>
 
 </suppressions>

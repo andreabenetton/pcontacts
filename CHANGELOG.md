@@ -29,7 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   preferences found in an unsigned part are no longer sent back. A
   signed contact with such a part is listed as not verified, and an edit
   of it asks first, as it does after a failed signature check (ADR-0017).
-
 - **A large batch of deletions is no longer sent to Proton unasked.**
   Contacts deleted on the phone are deleted on Proton an hour later, where
   it cannot be undone. That applied to any number of them, with no
@@ -208,6 +207,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   scan's CPE matching; with osv.dev it would have shown any future,
   genuine advisory for those artifacts as green. No advisory is listed
   for them today, so the audit snapshot is unchanged.
+- **The last advisory suppression is gone too.** The entry for the
+  debug-only inspector of WorkManager 2.11.2 was pinned in a way the
+  audit never read, so it marked that CVE as assessed on any dependency
+  at any version; WorkManager has been 2.12.0 since October and has no
+  advisory listed. The file now holds no entry.
 
 ## [2.7.0] - 2026-12-24
 
