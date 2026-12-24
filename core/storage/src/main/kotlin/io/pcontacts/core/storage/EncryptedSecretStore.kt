@@ -74,7 +74,7 @@ class EncryptedSecretStore internal constructor(
     private fun read(key: String): ByteArray? {
         val encoded = prefs.getString(key, null) ?: return null
         return try {
-            cipher.unwrap(Base64.getDecoder().decode(encoded))
+            open(key, Base64.getDecoder().decode(encoded))
         } catch (e: GeneralSecurityException) {
             logger.warn(e) { "secret '$key' unreadable; treating as absent" }
             null
@@ -83,6 +83,24 @@ class EncryptedSecretStore internal constructor(
             null
         }
     }
+
+    /**
+     * Each value is sealed under its entry name (ADR-0009, 2026-12-24), so one moved to another
+     * entry does not open. A value sealed by a release up to 2.7.0 carries no name: it is read
+     * once without one and sealed again under its name.
+     */
+    private fun open(key: String, wrapped: ByteArray): ByteArray =
+        try {
+            cipher.unwrap(wrapped, key)
+        } catch (e: KekMissingException) {
+            throw e
+        } catch (_: GeneralSecurityException) {
+            cipher.unwrap(wrapped).also { value ->
+                val editor = prefs.edit()
+                editor.put(key, value)
+                if (!editor.commit()) logger.warn { "secret '$key' could not be sealed again under its name" }
+            }
+        }
 
     private fun write(key: String, value: ByteArray?) {
         val editor = prefs.edit()
@@ -94,7 +112,7 @@ class EncryptedSecretStore internal constructor(
         if (value == null) {
             remove(key)
         } else {
-            putString(key, Base64.getEncoder().encodeToString(cipher.wrap(value)))
+            putString(key, Base64.getEncoder().encodeToString(cipher.wrap(value, key)))
         }
     }
 

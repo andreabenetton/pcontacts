@@ -1,6 +1,6 @@
 # ADR-0009: Secrets storage — EncryptedSharedPreferences + Keystore AEAD, no backup
 
-- **Status:** Accepted (amended 2026-09-22 — direct Keystore AES-GCM, durable wipe; 2026-12-24 — the static check exists; see the *Amendment* sections)
+- **Status:** Accepted (amended 2026-09-22 — direct Keystore AES-GCM, durable wipe; 2026-10-06; 2026-12-24 — the static check exists, each secret sealed under its name; see the *Amendment* sections)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 - **Related:** ADR-0002, ADR-0008
@@ -172,3 +172,26 @@ missing. It is now the Android Lint rule `PcontactsSharedPreferences`
 but `io.pcontacts.core.storage` fails the build. It is a Lint rule and not a detekt rule because
 detekt runs here without type resolution and could only match imports, which such a call does
 not need. It runs wherever `PcontactsSensitiveLog` runs (ADR-0015, amendment of the same day).
+
+## Amendment (2026-12-24, second): each secret is sealed under its entry name
+
+Found in the review of 2026-12-24. Every value in `pcontacts_auth_v2` was sealed with the same
+key and no associated data, so a sealed value opened under any entry of the file. Whoever could
+write that file, without being able to use the key, could copy the sealed key password over the
+verification token, and the app would have sent it to Proton in a request header.
+
+Decision: `SecretCipher.wrap(plaintext, name)` passes the entry name as AEAD associated data,
+and `EncryptedSecretStore` seals and opens every value under its entry name. A value moved to
+another entry fails its tag check and reads as absent.
+
+Values written by releases up to 2.7.0 carry no name. One that does not open under its name is
+tried once without a name and, when it opens, sealed again under its name; nobody signs in
+again. Until a value has been read once by this release, an old sealed value still opens under
+another entry; a sign-out and sign-in leaves none. The fallback goes in a later release.
+
+The merge base (ADR-0018) is still sealed without a name: one contact's sealed base moved onto
+another's row opens there. Binding it to its contact is left open.
+
+Validation: `EncryptedSecretStoreTest` (a moved value does not open; an old value is read and
+sealed again), `KeystoreAesGcmKekInstrumentedTest` on the device Keystore.
+

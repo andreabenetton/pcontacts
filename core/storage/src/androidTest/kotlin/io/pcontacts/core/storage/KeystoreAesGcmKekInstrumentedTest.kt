@@ -4,6 +4,7 @@
 package io.pcontacts.core.storage
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.util.UUID
 import org.junit.After
@@ -36,6 +37,17 @@ class KeystoreAesGcmKekInstrumentedTest {
 
         assertFalse(wrapped.contentEquals(plaintext))
         assertArrayEquals(plaintext, kek.unwrap(wrapped))
+    }
+
+    @Test fun a_value_sealed_under_a_name_opens_under_that_name_only() {
+        val plaintext = "key-password-bytes".encodeToByteArray()
+
+        val wrapped = kek.wrap(plaintext, "key_password")
+
+        assertArrayEquals(plaintext, kek.unwrap(wrapped, "key_password"))
+        assertThrows(GeneralSecurityException::class.java) { kek.unwrap(wrapped, "hv_token") }
+        assertThrows(GeneralSecurityException::class.java) { kek.unwrap(wrapped) }
+        assertThrows(GeneralSecurityException::class.java) { kek.unwrap(kek.wrap(plaintext), "key_password") }
     }
 
     @Test fun unwrap_after_delete_throws_and_does_not_recreate_the_alias() {

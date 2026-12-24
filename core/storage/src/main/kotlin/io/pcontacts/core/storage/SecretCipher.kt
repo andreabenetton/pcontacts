@@ -22,6 +22,15 @@ interface SecretCipher {
      */
     fun unwrap(wrapped: ByteArray): ByteArray
 
+    /**
+     * Seals [plaintext] bound to [name] (as AEAD associated data): the result opens under the
+     * same name only, so a sealed value moved to another entry of the file does not open there.
+     */
+    fun wrap(plaintext: ByteArray, name: String): ByteArray
+
+    /** Opens what [wrap] sealed under [name]; anything else fails like a forged value. */
+    fun unwrap(wrapped: ByteArray, name: String): ByteArray
+
     /** Deletes the key and verifies it is gone; throws when it is not. */
     fun delete()
 }

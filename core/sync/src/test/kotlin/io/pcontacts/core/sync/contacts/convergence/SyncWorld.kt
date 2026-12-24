@@ -352,6 +352,8 @@ internal class SyncWorld(seed: Long) {
     private object IdentityCipher : SecretCipher {
         override fun wrap(plaintext: ByteArray): ByteArray = plaintext.copyOf()
         override fun unwrap(wrapped: ByteArray): ByteArray = wrapped.copyOf()
+        override fun wrap(plaintext: ByteArray, name: String): ByteArray = plaintext.copyOf()
+        override fun unwrap(wrapped: ByteArray, name: String): ByteArray = wrapped.copyOf()
         override fun delete() = Unit
     }
 

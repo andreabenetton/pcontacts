@@ -36,6 +36,8 @@ class MergeBaseStoreTest {
             if (failUnwrap) throw AEADBadTagException("tag mismatch")
             return wrapped.reversedArray()
         }
+        override fun wrap(plaintext: ByteArray, name: String): ByteArray = wrap(plaintext)
+        override fun unwrap(wrapped: ByteArray, name: String): ByteArray = unwrap(wrapped)
         override fun delete() = Unit
     }
 

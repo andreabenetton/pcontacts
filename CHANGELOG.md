@@ -43,6 +43,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stayed valid on Proton, and the session keys and sync records stayed on
   the phone. They are now wiped and the session is ended, as "Sign out"
   does; the sign-in screen checks again before a new sign-in (ADR-0004).
+- **Each stored secret opens only in its own place.** The session tokens
+  and the key password are each sealed on the phone under the device
+  key, but nothing tied a sealed value to its entry: one copied over
+  another entry of the file would have opened there. Each is now sealed
+  under its name. Values stored by 2.7.0 and earlier are read once and
+  sealed again; nobody has to sign in again (ADR-0009).
 
 ### Fixed
 

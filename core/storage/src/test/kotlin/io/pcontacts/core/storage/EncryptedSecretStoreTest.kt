@@ -43,6 +43,28 @@ class EncryptedSecretStoreTest {
 
     private fun store(cipher: SecretCipher = this.cipher) = EncryptedSecretStore(prefs, cipher, logger)
 
+    @Test fun a_sealed_value_moved_to_another_entry_does_not_open_there() {
+        // Review 2026-12-24: the key password's ciphertext, copied over the verification
+        // token's, opened there and would have gone to Proton in a header.
+        val s = store()
+        s.setKeyPassword("mailbox-password".encodeToByteArray())
+        prefs.edit().putString("hv_token", prefs.getString("key_password", null)).commit()
+
+        assertNull(s.humanVerificationToken())
+        assertEquals("mailbox-password", s.keyPassword()!!.decodeToString())
+    }
+
+    @Test fun a_value_sealed_without_its_name_by_an_earlier_release_is_read_and_sealed_again() {
+        val legacy = Base64.getEncoder().encodeToString(cipher.wrap("uid-1".encodeToByteArray()))
+        prefs.edit().putString("uid", legacy).commit()
+        val s = store()
+
+        assertEquals("uid-1", s.uid())
+
+        val resealed = Base64.getDecoder().decode(prefs.getString("uid", null))
+        assertEquals("uid-1", cipher.unwrap(resealed, "uid").decodeToString())
+    }
+
     @Test fun string_secrets_round_trip_and_are_not_stored_in_plaintext() {
         val s = store()
         s.setUid("uid-1")
@@ -196,16 +218,26 @@ private class JvmAesGcmCipher(private val throwOnDelete: Exception? = null) : Se
     private val key: SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
     var deleted = false
 
-    override fun wrap(plaintext: ByteArray): ByteArray {
+    override fun wrap(plaintext: ByteArray): ByteArray = seal(plaintext, null)
+
+    override fun unwrap(wrapped: ByteArray): ByteArray = open(wrapped, null)
+
+    override fun wrap(plaintext: ByteArray, name: String): ByteArray = seal(plaintext, name.encodeToByteArray())
+
+    override fun unwrap(wrapped: ByteArray, name: String): ByteArray = open(wrapped, name.encodeToByteArray())
+
+    private fun seal(plaintext: ByteArray, associated: ByteArray?): ByteArray {
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.ENCRYPT_MODE, key)
+        if (associated != null) c.updateAAD(associated)
         return c.iv + c.doFinal(plaintext)
     }
 
-    override fun unwrap(wrapped: ByteArray): ByteArray {
+    private fun open(wrapped: ByteArray, associated: ByteArray?): ByteArray {
         if (deleted) throw KekMissingException("test")
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, wrapped.copyOfRange(0, 12)))
+        if (associated != null) c.updateAAD(associated)
         return c.doFinal(wrapped.copyOfRange(12, wrapped.size))
     }
 
