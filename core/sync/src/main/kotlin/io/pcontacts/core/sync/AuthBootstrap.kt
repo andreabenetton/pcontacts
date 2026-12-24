@@ -93,6 +93,7 @@ object AuthBootstrap {
     fun createLogoutOrchestrator(
         context: Context,
         provider: ContentProviderClient?,
+        logSink: LogSink = NoOpSink,
         removeAndroidAccount: suspend (Account) -> Boolean
     ): LogoutOrchestrator {
         val appContext = context.applicationContext
@@ -106,7 +107,8 @@ object AuthBootstrap {
             deleteAllContactsFor = { account ->
                 if (applier == null) 0 else withContext(Dispatchers.IO) { applier.deleteAllForAccount(account) }
             },
-            removeAndroidAccount = removeAndroidAccount
+            removeAndroidAccount = removeAndroidAccount,
+            logSink = logSink
         )
     }
 
@@ -116,7 +118,7 @@ object AuthBootstrap {
      * the store is wiped, so the refresh token is read here and kept in memory, and tokens a
      * refresh returns are not stored again.
      */
-    fun createAccountRemovalCleanup(context: Context): LogoutOrchestrator {
+    fun createAccountRemovalCleanup(context: Context, logSink: LogSink = NoOpSink): LogoutOrchestrator {
         val appContext = context.applicationContext
         val secretStore = EncryptedSecretStore.create(appContext)
         val session = storedSession(secretStore)
@@ -131,7 +133,8 @@ object AuthBootstrap {
             secretStore,
             refreshConfig,
             deleteAllContactsFor = { 0 },
-            removeAndroidAccount = { true }
+            removeAndroidAccount = { true },
+            logSink = logSink
         )
     }
 
@@ -151,7 +154,8 @@ object AuthBootstrap {
         secretStore: SecretStore,
         refreshConfig: ProtonApiFactory.RefreshConfig,
         deleteAllContactsFor: suspend (Account) -> Int,
-        removeAndroidAccount: suspend (Account) -> Boolean
+        removeAndroidAccount: suspend (Account) -> Boolean,
+        logSink: LogSink
     ): LogoutOrchestrator {
         val apis = ProtonApiFactory(
             config = ProtonApiConfig(),
@@ -170,7 +174,9 @@ object AuthBootstrap {
             userPreferences = SharedPreferencesUserPreferences(appContext),
             deleteAllContactsFor = deleteAllContactsFor,
             removeAndroidAccount = removeAndroidAccount,
-            clearAdjustments = db.protonAdjustmentDao()::deleteAll
+            clearAdjustments = db.protonAdjustmentDao()::deleteAll,
+            // What a sign-out did and what failed in it: with the default sink it was written nowhere.
+            logger = RedactingLogger(tag = "Logout", sink = logSink)
         )
     }
 }
