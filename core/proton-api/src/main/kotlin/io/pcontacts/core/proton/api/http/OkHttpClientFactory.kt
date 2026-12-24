@@ -21,6 +21,7 @@ import okhttp3.OkHttpClient
  *   - AuthInterceptor      — attaches the live Session's tokens
  *   - ProtonHostDnsGuard   — refuses DNS for hosts outside *.proton.me
  *                            (localhost allowed for MockWebServer tests)
+ *   - No redirects         — a 3xx is an error, never followed
  *   - CertificatePinner    — SPKI pins from
  *                            resources/proton_certificate_pins.txt
  *                            (ISRG Root X1 + X2; release gated)
@@ -74,6 +75,11 @@ object OkHttpClientFactory {
             .addInterceptor(ProtonCodeInterceptor())
             .dns(ProtonHostDnsGuard())
             .certificatePinner(ProtonCertificatePins.buildPinner())
+            // No redirect is followed: the DNS guard is never asked about an IP-literal target,
+            // and a redirect would carry the request there. A 3xx fails the call. [A] Proton's API
+            // answers none on the paths this app calls.
+            .followRedirects(false)
+            .followSslRedirects(false)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .callTimeout(60, TimeUnit.SECONDS)

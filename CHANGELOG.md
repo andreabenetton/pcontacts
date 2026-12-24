@@ -49,6 +49,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   another entry of the file would have opened there. Each is now sealed
   under its name. Values stored by 2.7.0 and earlier are read once and
   sealed again; nobody has to sign in again (ADR-0009).
+- **Redirects are not followed.** A redirect from Proton's servers to a
+  numeric address would have been followed without the check that keeps
+  requests on `proton.me`. Any redirect now fails the request.
 
 ### Fixed
 
