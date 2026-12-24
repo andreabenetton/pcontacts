@@ -119,6 +119,8 @@
     <string name="conflict_put_back">Restaurar</string>
     <string name="conflict_detail_server_edited">Modificado en Proton después de que lo eliminaras aquí.</string>
     <string name="conflict_dialog_server_edited">Este contacto se modificó en Proton después de que lo eliminaras en este teléfono, así que no se eliminó. ¿Eliminarlo de todos modos o conservar la versión de Proton y restaurarlo aquí?</string>
+    <string name="conflict_detail_delete_unchecked">Eliminado aquí; pcontacts no pudo comprobar si cambió en Proton.</string>
+    <string name="conflict_dialog_delete_unchecked">Eliminaste este contacto en este teléfono, pero pcontacts no pudo comprobar si se modificó en Proton desde la última sincronización, así que no se eliminó. ¿Eliminarlo de todos modos o conservar la versión de Proton y restaurarlo aquí?</string>
     <string name="conflict_delete_anyway">Eliminar de todos modos</string>
     <string name="conflict_keep_proton">Conservar la versión de Proton</string>
 

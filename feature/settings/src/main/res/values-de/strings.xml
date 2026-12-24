@@ -119,6 +119,8 @@
     <string name="conflict_put_back">Wiederherstellen</string>
     <string name="conflict_detail_server_edited">Bei Proton geändert, nachdem Sie ihn hier gelöscht haben.</string>
     <string name="conflict_dialog_server_edited">Dieser Kontakt wurde bei Proton geändert, nachdem Sie ihn auf diesem Telefon gelöscht haben, deshalb wurde er nicht gelöscht. Trotzdem löschen oder die Proton-Version behalten und hier wiederherstellen?</string>
+    <string name="conflict_detail_delete_unchecked">Hier gelöscht; pcontacts konnte nicht prüfen, ob er bei Proton geändert wurde.</string>
+    <string name="conflict_dialog_delete_unchecked">Sie haben diesen Kontakt auf diesem Telefon gelöscht, aber pcontacts konnte nicht prüfen, ob er seit der letzten Synchronisierung bei Proton geändert wurde, deshalb wurde er nicht gelöscht. Trotzdem löschen oder die Proton-Version behalten und hier wiederherstellen?</string>
     <string name="conflict_delete_anyway">Trotzdem löschen</string>
     <string name="conflict_keep_proton">Proton-Version behalten</string>
 

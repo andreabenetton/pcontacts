@@ -137,6 +137,8 @@ data class ConflictInfo(
     val localRemoved: Boolean = false,
     /** Deleted on this phone, then changed on Proton before the delete went out (ADR-0017, 2026-10-01). */
     val serverEdited: Boolean = false,
+    /** Deleted on this phone; whether it changed on Proton could not be checked (ADR-0029). */
+    val deleteUnchecked: Boolean = false,
     /** Proton's copy failed its signature check; "Use phone version" signs it (ADR-0017, 2026-11-17). */
     val signatureFailed: Boolean = false
 )

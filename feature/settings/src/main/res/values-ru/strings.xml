@@ -133,6 +133,8 @@
     <string name="conflict_put_back">Вернуть</string>
     <string name="conflict_detail_server_edited">Изменён в Proton после того, как вы удалили его здесь.</string>
     <string name="conflict_dialog_server_edited">Этот контакт был изменён в Proton после того, как вы удалили его на этом телефоне, поэтому он не удалён. Всё равно удалить или оставить версию Proton и вернуть его сюда?</string>
+    <string name="conflict_detail_delete_unchecked">Удалён здесь; pcontacts не смог проверить, изменился ли он в Proton.</string>
+    <string name="conflict_dialog_delete_unchecked">Вы удалили этот контакт на этом телефоне, но pcontacts не смог проверить, изменился ли он в Proton с последней синхронизации, поэтому он не удалён. Всё равно удалить или оставить версию Proton и вернуть его сюда?</string>
     <string name="conflict_delete_anyway">Всё равно удалить</string>
     <string name="conflict_keep_proton">Оставить версию Proton</string>
 

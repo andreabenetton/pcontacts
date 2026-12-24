@@ -119,6 +119,8 @@
     <string name="conflict_put_back">Le remettre</string>
     <string name="conflict_detail_server_edited">Modifié dans Proton après que vous l\'avez supprimé ici.</string>
     <string name="conflict_dialog_server_edited">Ce contact a été modifié dans Proton après que vous l\'avez supprimé sur ce téléphone, il n\'a donc pas été supprimé. Le supprimer quand même, ou garder la version de Proton et le remettre ici ?</string>
+    <string name="conflict_detail_delete_unchecked">Supprimé ici ; pcontacts n\'a pas pu vérifier s\'il a changé dans Proton.</string>
+    <string name="conflict_dialog_delete_unchecked">Vous avez supprimé ce contact sur ce téléphone, mais pcontacts n\'a pas pu vérifier s\'il a été modifié dans Proton depuis la dernière synchronisation, il n\'a donc pas été supprimé. Le supprimer quand même, ou garder la version de Proton et le remettre ici ?</string>
     <string name="conflict_delete_anyway">Supprimer quand même</string>
     <string name="conflict_keep_proton">Garder la version de Proton</string>
 

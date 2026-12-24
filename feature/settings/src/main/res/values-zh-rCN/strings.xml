@@ -112,6 +112,8 @@
     <string name="conflict_put_back">恢复</string>
     <string name="conflict_detail_server_edited">在此删除后又在 Proton 中被修改。</string>
     <string name="conflict_dialog_server_edited">此联系人在您从此手机删除后又在 Proton 中被修改，因此未被删除。仍要删除，还是保留 Proton 版本并恢复到此手机？</string>
+    <string name="conflict_detail_delete_unchecked">已在此删除；pcontacts 无法确认它在 Proton 中是否有改动。</string>
+    <string name="conflict_dialog_delete_unchecked">您已在此手机上删除此联系人，但 pcontacts 无法确认它自上次同步以来在 Proton 中是否有改动，因此未被删除。仍要删除，还是保留 Proton 版本并恢复到此手机？</string>
     <string name="conflict_delete_anyway">仍要删除</string>
     <string name="conflict_keep_proton">保留 Proton 版本</string>
 

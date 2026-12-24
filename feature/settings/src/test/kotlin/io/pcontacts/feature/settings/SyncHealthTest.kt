@@ -151,6 +151,19 @@ class SyncHealthTest {
         assertEquals(R.string.conflict_detail_server_edited, conflictDetailRes(listOf(edited)))
     }
 
+    @Test fun a_delete_that_could_not_be_checked_asks_delete_anyway_or_keep() {
+        val unchecked = ConflictInfo("c4", "Bolt", "deleted here", deleteUnchecked = true)
+        assertEquals(
+            ConflictDialogTexts(
+                R.string.conflict_dialog_delete_unchecked,
+                R.string.conflict_delete_anyway,
+                R.string.conflict_keep_proton
+            ),
+            conflictDialogTexts(unchecked)
+        )
+        assertEquals(R.string.conflict_detail_delete_unchecked, conflictDetailRes(listOf(unchecked)))
+    }
+
     @Test fun the_pending_row_leaves_out_deletions_which_have_their_own_row() {
         // Seen live 2026-10-01: one deletion showed as "1 change pending sync" and as a deletion.
         assertEquals(0, otherPendingChanges(pending = 1, pendingDeletes = 1))

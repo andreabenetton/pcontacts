@@ -800,7 +800,8 @@ private fun ConflictResolutionDialog(
                     text = conflict.displayName ?: stringResource(R.string.unverified_no_name),
                     style = MaterialTheme.typography.titleSmall
                 )
-                val explained = conflict.serverDeleted || conflict.localRemoved || conflict.serverEdited
+                val deletedHere = conflict.serverEdited || conflict.deleteUnchecked
+                val explained = conflict.serverDeleted || conflict.localRemoved || deletedHere
                 if (conflict.conflictFields != null && !explained) {
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -852,6 +853,11 @@ internal fun conflictDialogTexts(conflict: ConflictInfo): ConflictDialogTexts = 
         R.string.conflict_delete_anyway,
         R.string.conflict_keep_proton
     )
+    conflict.deleteUnchecked -> ConflictDialogTexts(
+        R.string.conflict_dialog_delete_unchecked,
+        R.string.conflict_delete_anyway,
+        R.string.conflict_keep_proton
+    )
     conflict.localRemoved -> ConflictDialogTexts(
         R.string.conflict_dialog_local_removed,
         R.string.conflict_delete_on_proton,
@@ -875,6 +881,7 @@ internal fun conflictDetailRes(conflicts: List<ConflictInfo>): Int =
 
 private fun conflictReasonRes(conflict: ConflictInfo): Int = when {
     conflict.serverEdited -> R.string.conflict_detail_server_edited
+    conflict.deleteUnchecked -> R.string.conflict_detail_delete_unchecked
     conflict.localRemoved -> R.string.conflict_detail_local_removed
     conflict.serverDeleted -> R.string.conflict_detail_server_deleted
     conflict.signatureFailed -> R.string.conflict_detail_unverified
