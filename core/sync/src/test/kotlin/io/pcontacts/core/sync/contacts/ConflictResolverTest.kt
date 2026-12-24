@@ -3,6 +3,8 @@
 
 package io.pcontacts.core.sync.contacts
 
+import io.pcontacts.core.storage.db.dao.ContactMapDao
+import io.pcontacts.core.storage.db.dao.OutboxDao
 import io.pcontacts.core.storage.db.entity.ContactMapEntity
 import io.pcontacts.core.storage.db.entity.OutboxEntity
 import kotlinx.coroutines.test.runTest
@@ -15,6 +17,51 @@ class ConflictResolverTest {
 
     private val contactMap = WriteFakeContactMapDao()
     private val outbox = WriteFakeOutboxDao()
+
+    private var inTransaction = false
+    private val writesOutside = mutableListOf<String>()
+    private var transactions = 0
+
+    /** Notes a write made outside the transaction. */
+    private fun write(name: String) {
+        if (!inTransaction) writesOutside += name
+    }
+
+    /** The resolver under test, over DAOs that check each of its writes for the one transaction. */
+    private suspend fun resolveConflict(
+        map: WriteFakeContactMapDao,
+        box: WriteFakeOutboxDao,
+        id: String,
+        useLocal: Boolean,
+        now: Long
+    ) {
+        val guardedMap = object : ContactMapDao by map {
+            override suspend fun resolveConflict(id: String) = map.resolveConflict(id).also { write("resolveConflict") }
+            override suspend fun deleteByProtonId(id: String) = map.deleteByProtonId(id).also { write("deleteMapping") }
+            override suspend fun upsert(entry: ContactMapEntity) = map.upsert(entry).also { write("upsert") }
+            override suspend fun forceRefetch(id: String) = map.forceRefetch(id).also { write("forceRefetch") }
+        }
+        val guardedBox = object : OutboxDao by box {
+            override suspend fun deleteByContact(contactId: String) =
+                box.deleteByContact(contactId).also { write("deleteQueued") }
+
+            override suspend fun enqueue(contactId: String, opType: Int, payloadHash: String, now: Long) =
+                box.enqueue(contactId, opType, payloadHash, now).also { write("enqueue") }
+        }
+        resolveConflict(guardedMap, guardedBox, id, useLocal, now) { block ->
+            transactions++
+            inTransaction = true
+            try {
+                block()
+            } finally {
+                inTransaction = false
+            }
+        }
+        // Review 2026-12-24: the steps were separate writes; a stop between them orphaned the contact.
+        assertEquals("writes outside the transaction", emptyList<String>(), writesOutside)
+        assertEquals(1, transactions)
+        transactions = 0
+    }
 
     private suspend fun conflicted() {
         contactMap.upsert(

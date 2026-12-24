@@ -2798,7 +2798,7 @@ class ContactWriteEngineTest {
         assertFalse(parked.isVerified)
         assertTrue(outbox.entries.isEmpty())
 
-        resolveConflict(contactMap, outbox, "ct-1", useLocal = true, now = 1_000_000L)
+        resolveConflict(contactMap, outbox, "ct-1", useLocal = true, now = 1_000_000L) { it() }
         engine.push()
 
         assertNotNull("the user chose the phone version: it is signed and sent", api.lastUpdateRequest)
@@ -2822,7 +2822,7 @@ class ContactWriteEngineTest {
         )
         engine.push()
 
-        resolveConflict(contactMap, outbox, "ct-1", useLocal = false, now = 1_000_000L)
+        resolveConflict(contactMap, outbox, "ct-1", useLocal = false, now = 1_000_000L) { it() }
         engine.push()
 
         assertNull(api.lastUpdateRequest)
@@ -2866,7 +2866,7 @@ class ContactWriteEngineTest {
         assertEquals(UNVERIFIED_CONFLICT, parked.lastError)
         assertFalse(parked.isVerified)
 
-        resolveConflict(contactMap, outbox, "ct-1", useLocal = true, now = 1_000_000L)
+        resolveConflict(contactMap, outbox, "ct-1", useLocal = true, now = 1_000_000L) { it() }
         engine.push()
 
         val sent = api.lastUpdateRequest!!

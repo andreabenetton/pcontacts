@@ -168,6 +168,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   moved into Proton" note counted only the rows on screen, so selected
   contacts hidden by a filter or a search were moved without being
   counted.
+- **Settling a conflict cannot be left half done.** Choosing a version
+  for a conflicting contact took several separate database writes; if
+  the app was stopped between them, a contact deleted on Proton could
+  lose its mapping with nothing queued. The writes are now one
+  transaction.
 
 ### Internal
 

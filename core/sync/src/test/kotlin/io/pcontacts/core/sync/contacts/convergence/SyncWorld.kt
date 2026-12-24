@@ -185,7 +185,7 @@ internal class SyncWorld(seed: Long) {
             val deletedHere = mapStore.findByProtonId(id)?.lastError == SERVER_EDITED_CONFLICT
             val useLocal = rng.nextBoolean()
             faults.note("user answers $id ${mapStore.findByProtonId(id)?.lastError} useLocal=$useLocal")
-            resolveConflict(contactMap, outbox, id, useLocal, now)
+            resolveConflict(contactMap, outbox, id, useLocal, now) { it() }
             if (deletedHere && !useLocal) {
                 cancelPendingDelete(contactMap, outbox, id) { provider.restoreTombstones(it) }
             }

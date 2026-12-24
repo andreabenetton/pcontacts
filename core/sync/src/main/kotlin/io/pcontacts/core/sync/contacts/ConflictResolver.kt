@@ -52,14 +52,19 @@ const val UNVERIFIED_CONFLICT = "conflict: $UNVERIFIED_REASON"
  * edited on Proton after it was deleted here is the same choice: delete
  * anyway queues the DELETE again, already past its grace (the user just
  * confirmed it), Proton's version drops it (the host restores the tombstone).
+ *
+ * Every step runs inside [inTransaction], the database's own: a resolution takes up to five
+ * writes across two tables, and one stopped half way (the app killed between them) left a
+ * contact with its mapping deleted and nothing queued (review 2026-12-24).
  */
 internal suspend fun resolveConflict(
     contactMapDao: ContactMapDao,
     outboxDao: OutboxDao,
     protonContactId: String,
     useLocal: Boolean,
-    now: Long
-) {
+    now: Long,
+    inTransaction: suspend (suspend () -> Unit) -> Unit
+) = inTransaction {
     val mapping = contactMapDao.findByProtonId(protonContactId)
     val serverDeleted = mapping?.lastError == SERVER_DELETED_CONFLICT
     val serverEdited = mapping?.lastError == SERVER_EDITED_CONFLICT

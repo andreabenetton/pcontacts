@@ -211,7 +211,7 @@ class ContactDetailSyncEngineSelfHealingTest {
         applier.removeRawContact("c1")
         engine.sync(account)
 
-        resolveConflict(dao, WriteFakeOutboxDao(), "c1", useLocal = false, now = 1L)
+        resolveConflict(dao, WriteFakeOutboxDao(), "c1", useLocal = false, now = 1L) { it() }
         val report = engine.sync(account)
 
         assertEquals(1, report.inserted)

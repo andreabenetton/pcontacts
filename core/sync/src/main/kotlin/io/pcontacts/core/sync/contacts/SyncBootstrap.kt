@@ -7,6 +7,7 @@ import android.accounts.Account
 import android.content.ContentProviderClient
 import android.content.Context
 import android.provider.ContactsContract
+import androidx.room.withTransaction
 import io.pcontacts.core.contactswriter.BatchApplier
 import io.pcontacts.core.contactswriter.DirtyContactReader
 import io.pcontacts.core.contactswriter.DirtyFlagClearer
@@ -449,7 +450,9 @@ object SyncBootstrap {
     ) {
         val db = DatabaseFactory.create(context.applicationContext)
         val deletedHere = db.contactMapDao().findByProtonId(protonContactId)?.lastError == SERVER_EDITED_CONFLICT
-        resolveConflict(db.contactMapDao(), db.outboxDao(), protonContactId, useLocal, System.currentTimeMillis())
+        resolveConflict(db.contactMapDao(), db.outboxDao(), protonContactId, useLocal, System.currentTimeMillis()) {
+            db.withTransaction { it() }
+        }
         if (deletedHere && !useLocal && account != null) cancelPendingDelete(context, account, protonContactId)
     }
 }
