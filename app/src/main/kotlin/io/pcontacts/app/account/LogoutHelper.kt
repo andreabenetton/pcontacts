@@ -18,6 +18,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
 import androidx.core.content.ContextCompat
+import io.pcontacts.app.sync.SyncRunGate
 import io.pcontacts.core.sync.AuthBootstrap
 import io.pcontacts.core.sync.auth.LogoutResult
 import kotlinx.coroutines.CoroutineDispatcher
@@ -31,12 +32,20 @@ import kotlinx.coroutines.withContext
  * (server revoke, ContactsContract wipe, Room wipe, SecretStore
  * wipe, AccountManager wipe).
  *
+ * A sync that is running is stopped first, and nothing is wiped until
+ * its work has ended: "Sign out" is available during a sync (issue
+ * #121), and a run still writing would otherwise put contacts, mapping
+ * rows or a refreshed token back after the wipe. If the run has not
+ * ended within [syncStopTimeoutMillis] the sign-out is given up with
+ * [LOGOUT_ERR_SYNC_RUNNING], nothing wiped, so the user can retry.
+ *
  * Holds the ContentProviderClient open only for the duration of
  * the call so we don't leak the provider connection.
  */
 class LogoutHelper(
     private val context: Context,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val syncStopTimeoutMillis: Long = SYNC_STOP_TIMEOUT_MILLIS
 ) {
 
     suspend fun signOut(account: Account): LogoutResult = withContext(ioDispatcher) {
@@ -51,6 +60,7 @@ class LogoutHelper(
             ?: throw MissingContactsPermissionException()
         try {
             cancelAutoSync(account)
+            if (!SyncRunGate.awaitIdle(syncStopTimeoutMillis)) return@withContext syncStillRunning(account)
             val orchestrator = AuthBootstrap.createLogoutOrchestrator(
                 context = context,
                 provider = provider,
@@ -80,8 +90,24 @@ class LogoutHelper(
     private fun cancelAutoSync(account: Account) {
         // After logout we may briefly leave a phantom Account if removal
         // races with a periodic sync trigger; tell the sync framework to
-        // forget about it explicitly.
+        // forget about it explicitly. cancelSync also stops a run in
+        // progress: the framework interrupts the adapter's thread.
         ContentResolver.setIsSyncable(account, ContactsContract.AUTHORITY, 0)
         ContentResolver.cancelSync(account, ContactsContract.AUTHORITY)
+    }
+
+    /** The account stays as it was, syncable again: [cancelAutoSync] had switched that off. */
+    private fun syncStillRunning(account: Account): LogoutResult {
+        ContentResolver.setIsSyncable(account, ContactsContract.AUTHORITY, 1)
+        return LogoutResult(
+            contactsDeleted = 0,
+            androidAccountRemoved = false,
+            errors = listOf(LOGOUT_ERR_SYNC_RUNNING)
+        )
+    }
+
+    companion object {
+        const val LOGOUT_ERR_SYNC_RUNNING = "sync_still_running"
+        private const val SYNC_STOP_TIMEOUT_MILLIS = 10_000L
     }
 }

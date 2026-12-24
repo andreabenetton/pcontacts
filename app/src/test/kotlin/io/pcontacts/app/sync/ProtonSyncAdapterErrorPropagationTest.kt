@@ -64,6 +64,20 @@ class ProtonSyncAdapterErrorPropagationTest {
         )
 
     @Test
+    fun a_run_counts_as_in_progress_for_sign_out_until_it_has_ended() {
+        var idleDuringRun = true
+        val adapter = adapter { _, _, _ ->
+            idleDuringRun = SyncRunGate.awaitIdle(timeoutMillis = 10)
+            WriteReport() to SyncReport(totalServer = 0, inserted = 0, updated = 0, deleted = 0, unchanged = 0)
+        }
+
+        adapter.onPerformSync(account, extras, authority, provider, SyncResult())
+
+        assertEquals(false, idleDuringRun)
+        assertTrue(kotlinx.coroutines.runBlocking { SyncRunGate.awaitIdle(timeoutMillis = 0) })
+    }
+
+    @Test
     fun a_run_the_system_stops_is_neither_a_failure_nor_an_error() {
         val prefs = InMemoryUserPreferences()
         val adapter = adapter(prefs) { _, _, _ -> throw InterruptedException() }

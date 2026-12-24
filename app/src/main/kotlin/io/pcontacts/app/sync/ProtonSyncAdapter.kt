@@ -97,7 +97,7 @@ class ProtonSyncAdapter(
         }
         try {
             val (writeReport, readReport) = runBlocking {
-                syncRunner(this@ProtonSyncAdapter.context, provider, account)
+                SyncRunGate.track { syncRunner(this@ProtonSyncAdapter.context, provider, account) }
             }
             syncResult.stats.numInserts += readReport.inserted.toLong()
             syncResult.stats.numUpdates += (readReport.updated + writeReport.updated).toLong()
