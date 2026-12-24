@@ -49,6 +49,10 @@ Proton's opt-in post-quantum keys (PGP v6) are handled by the same code as the o
 
 pcontacts mirrors your Proton address book. If Proton Mail's **Automatically save contacts** setting is on (`mail.proton.me → Settings → Messages and composing`), Proton adds people you exchange mail with to the address book on its own, and pcontacts syncs them as well. Proton does not mark auto-saved contacts, so pcontacts cannot tell them apart from the ones you created. To trim the list, turn the setting off and delete the unwanted contacts on the web; the next sync follows.
 
+### Some details added on the phone are not kept
+
+pcontacts syncs the details listed under [Features](#features). A few others that a contact editor may let you add to a contact in the Proton account are not sent to Proton and are removed from the phone at the next sync: phonetic names, custom labels of phone numbers and email addresses, dates other than birthday and anniversary, relations and SIP addresses.
+
 ## FAQ
 
 Practical questions from real phones, answered in [`docs/FAQ.md`](docs/FAQ.md):
