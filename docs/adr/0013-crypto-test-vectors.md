@@ -1,6 +1,6 @@
 # ADR-0013: Crypto correctness — capture vectors from `@protontech/crypto` once
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-24 — the vectors are captured and tracked)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 - **Related:** ADR-0002, ADR-0014
@@ -96,3 +96,12 @@ git commit -m "test(crypto): capture @protontech/crypto vectors"
 Flips multiple `[A]` markers in `:core:crypto` to `[V]` (bcrypt cost factor, pre-hash form, SRP `x` derivation once the SRP capture is extended).
 
 Output path resolved by the script is `core/crypto/src/test/resources/proton-crypto-vectors.json` — not `tools/vectors/` itself — so the test reads it from the JVM classpath without a brittle relative-file dance.
+
+## Amendment (2026-12-24): the vectors are captured and tracked
+
+§Implementation still says the scaffolding shipped and the vectors were not captured, and that
+`package-lock.json` stays out of source control. Both are in the repository:
+`core/crypto/src/test/resources/proton-crypto-vectors.json` (4 `computeKeyPassword`, 4
+`srpHashPassword` and 12 OpenPGP vectors, last captured 2026-12-23) and
+`tools/vectors/package-lock.json`. `CapturedVectorsTest` runs them on every change, and the
+amendments of ADR-0020 rely on them.

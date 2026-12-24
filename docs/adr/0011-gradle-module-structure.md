@@ -1,6 +1,6 @@
 # ADR-0011: Gradle module structure — feature/core split
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-24 — the modules and the build as they are)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 
@@ -80,3 +80,17 @@ We are not at the scale where a `buildSrc` convention plugin per layer pays off;
 - `./gradlew :core:crypto:test` runs without an emulator and completes in < 10s.
 - `./gradlew assembleDebug` runs in < 60s on a warm cache.
 - A dependency-rule test (custom Gradle task or detekt rule) fails if `:feature:onboarding` directly references a `:core:crypto` symbol.
+
+## Amendment (2026-12-24): the modules and the build as they are
+
+- **No `build-logic`.** §Decision describes an included build with two convention plugins. It
+  was never added: each module's `build.gradle.kts` configures itself, with versions from
+  `gradle/libs.versions.toml`.
+- **Two more modules.** `:core:advisories` (pure JVM, no project dependency; ADR-0025) and
+  `:tools:lint` (the project's Lint rules, consumed by every module through `lintChecks`).
+- **`:core:logging` is a pure-JVM module**, not an Android library.
+- **The boundary has no test.** The dependency-rule test of §Implementation does not exist.
+  The boundary holds today: neither feature module declares `:core:crypto` or
+  `:core:proton-api`. A check that fails the build when one does is not written yet.
+
+The current graph is in `docs/ARCHITECTURE.md`.

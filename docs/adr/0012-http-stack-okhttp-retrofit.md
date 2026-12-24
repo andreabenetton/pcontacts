@@ -1,6 +1,6 @@
 # ADR-0012: HTTP stack — OkHttp + Retrofit, single-flight refresh, Fibonacci backoff
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-24 — what the client does now; sign-in flow and client version: ADR-0028)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 - **Related:** ADR-0014
@@ -107,3 +107,21 @@ Deferred:
 - `LoggingInterceptor` with body redaction (the custom `PcontactsSensitiveLog` Lint rule already covers the static-call surface).
 - `BuildConfig.PROTON_SRP_KEY_FINGERPRINT` for the cert-pin-rotation companion to ADR-0014.
 - Captcha / human-verification submission UI — delivered by ADR-0019 (in-app WebView + `HumanVerificationHeadersInterceptor`); closed.
+
+## Amendment (2026-12-24): what the client does now
+
+1. **Client version and sign-in flow are ADR-0028's.** The app sends `android-mail@7.12.14` on
+   an unauthenticated session opened first; the `3.0.12` value in §Context is history.
+2. **No redirect is followed** (`followRedirects(false)`, `followSslRedirects(false)`). The DNS
+   guard is never asked about an IP-literal target, so a redirect to one would have left
+   `*.proton.me` unchecked; a 3xx now fails the call. `[A]` Proton's API answers none on the
+   paths this app calls.
+3. **A failure that is not I/O fails the call, not the process.** `NonIoFailureGuard` is the
+   first interceptor: an exception inside the chain that is not an `IOException` (the secret
+   store, the Keystore) becomes one. OkHttp rethrows anything else on its own thread.
+4. **Warnings reach the log.** The interceptors and the authenticator log through the
+   process-wide sink of `:core:logging`, redacted as every record is (ADR-0015).
+5. **A POST is not retried on 429**, and no single wait, `Retry-After` included, exceeds 30 s.
+6. **A second `OkHttpClient` exists** in `:core:advisories`, for the opt-in check of ADR-0025;
+   it resolves `api.osv.dev` only and follows no redirect either. `OkHttpClientFactory` is no
+   longer the only constructor in the codebase; it is the only one for Proton.

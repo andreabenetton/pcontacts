@@ -1,6 +1,6 @@
 # ADR-0001: License — GPL-3.0-only
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-24 — no automated check of the SPDX headers)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 - **Related:** ADR-0015
@@ -49,3 +49,10 @@ Files materially derived from `ProtonMail/WebClients` carry an additional `SPDX-
 - `LICENSE` SHA matches the canonical GPL-3.0 text at `https://www.gnu.org/licenses/gpl-3.0.txt`.
 - CI license-check task passes (added in the build-system commit).
 - Every source file carries an SPDX header (CI lint check).
+
+## Amendment (2026-12-24): no automated check of the SPDX headers
+
+§Consequences says every source file carries an SPDX header "(CI lint check)". No such check
+exists: neither a workflow step nor a detekt or Lint rule looks at the headers. Every Kotlin and
+Gradle file carries one today because reviews keep it so. A check that fails the build on a
+source file without the header is not written yet.

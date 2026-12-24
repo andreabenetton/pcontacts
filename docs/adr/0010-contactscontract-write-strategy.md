@@ -1,6 +1,6 @@
 # ADR-0010: ContactsContract write strategy — delete-and-reinsert child rows
 
-- **Status:** Accepted (amended 2026-11-17 — an update asserts the row is still clean; a batch is bounded in bytes; 2026-11-18; 2026-12-24 — no implicit primary, the default is the user's)
+- **Status:** Accepted (amended 2026-11-17 — an update asserts the row is still clean; a batch is bounded in bytes; 2026-11-18; 2026-12-24 — no implicit primary, the default is the user's; who calls `applyBatch`; photos decoded at a bounded size)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 - **Related:** ADR-0004, ADR-0008
@@ -247,3 +247,17 @@ Validation: `ContactsContractOpsTest` (none marked, none primary; the marked one
 row carries `IS_SUPER_PRIMARY`). The provider's handling of the default across accounts is
 `[A]`, recalled from AOSP `ContactsProvider2`, not tested on a device.
 
+## Amendment (2026-12-24, second): who calls `applyBatch`, and photos are decoded at a bounded size
+
+**Four callers, one module, no static check yet.** §Consequences says a detekt rule forbids
+`applyBatch` outside `:core:contacts-writer`, and §Implementation that `BatchApplier` is its
+only caller. Neither is so. `applyBatch` is called by `BatchApplier` (the sync's writes) and by
+`LinkedFieldsWriter`, `LinkedContactCreator` (ADR-0023) and `OrphanContactMover` (ADR-0026),
+all inside `:core:contacts-writer`; nothing outside the module calls it. The rule that would
+fail the build on a call elsewhere has not been written; it is owed, as the SharedPreferences
+rule of ADR-0009 was until this day.
+
+**Photos are decoded at a bounded size.** `PhotoDownscaler` reads a photo's dimensions first
+and decodes it at no more than 2048 px on its longer side; one that still does not fit in
+memory is dropped and the contact is written without it. A small file that declares a bitmap of
+gigabytes can no longer end the sync.

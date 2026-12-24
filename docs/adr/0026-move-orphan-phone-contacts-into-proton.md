@@ -5,7 +5,7 @@
 
 # ADR-0026: Move orphan "PHONE" contacts into the Proton account
 
-- **Status:** Accepted (amended 2026-09-24 — the import list labels movable contacts; the bulk import moves the lossless ones)
+- **Status:** Accepted (amended 2026-09-24 — the import list labels movable contacts; the bulk import moves the lossless ones; 2026-10-01 — validated on the Pixel)
 - **Date:** 2026-09-24
 - **Deciders:** project owner
 - **Related:** ADR-0010 (ContactsContract write strategy), ADR-0017 (bidirectional sync), ADR-0022 (ContactsProvider authoritative), ADR-0023 (one-way enrichment — narrowed here)

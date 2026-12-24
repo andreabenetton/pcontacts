@@ -1,6 +1,6 @@
 # ADR-0016: No AccountManager token retrieval — getAuthToken returns re-auth intent
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-24 — the intent leads nowhere while an account exists)
 - **Date:** 2026-05-24
 - **Deciders:** project owner
 - **Related:** ADR-0004, ADR-0009
@@ -80,3 +80,10 @@ reads the current AccessToken from `EncryptedSecretStore`.
   codebase.
 - The system accounts database (`accounts_ce.db`) contains no
   `authtoken` row for our account type after a full sync cycle.
+
+## Amendment (2026-12-24): the intent leads nowhere while an account exists
+
+`getAuthToken()` still returns the `KEY_INTENT` Bundle pointing to `LoginActivity`, and still
+no token. Since the amendment of ADR-0004 of this day, `LoginActivity` closes at once when an
+account of our type exists, so that intent no longer starts a sign-in. Re-authentication is:
+sign out in the app, then sign in again.

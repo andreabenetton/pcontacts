@@ -1,6 +1,6 @@
 # ADR-0007: Decrypt client-side only — never use the server-side export endpoint
 
-- **Status:** Accepted (amended 2026-12-24)
+- **Status:** Accepted (amended 2026-12-24 twice)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 - **Related:** ADR-0002, ADR-0009
@@ -56,3 +56,12 @@ that no such job had ever been written. It is now the Gradle task `checkNoServer
 built. It fails when the endpoint's path appears in a Kotlin, Java, XML or JSON file under any
 module's `src/` directory, tests included. Documents (this ADR, the project instructions, the
 changelog) may name it; nothing that is compiled or packaged may.
+
+## Amendment (2026-12-24, second): the sealed merge base
+
+§Decision says decrypted bytes live "only in heap memory during a sync run". Since 2.0.0 one
+more place holds contact content: per contact, the last-known server state, sealed under the
+Keystore key before the row is written (ADR-0018, ADR-0017 amendment of 2026-09-22). It is
+ciphertext at rest and plaintext only on the heap during a push. The decrypted fields also go,
+as before, into the system Contacts provider, which is where the user asked for them. Nothing
+else of a contact's content is stored app-privately, and none of it in plaintext.

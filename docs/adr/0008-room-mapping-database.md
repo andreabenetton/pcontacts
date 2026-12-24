@@ -1,6 +1,6 @@
 # ADR-0008: Local mapping store — Room for ProtonID ↔ RawContactID
 
-- **Status:** Accepted (amended 2026-11-17 — "not signed" is recorded apart from "failed verification")
+- **Status:** Accepted (amended 2026-11-17 — "not signed" is recorded apart from "failed verification"; 2026-12-24 — the sealed merge base, and who reads the database)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 - **Related:** ADR-0006, ADR-0007, ADR-0009
@@ -122,3 +122,16 @@ and Failure).
 Validation: `MigrationTest.migrate_7_to_8_starts_signed_and_refetches_every_contact_once`,
 `PcontactsDatabaseTest.an_unsigned_contact_is_counted_as_not_signed_and_not_as_unverified`
 (review of 2026-11-17, F7).
+
+## Amendment (2026-12-24): the sealed merge base, and who reads the database
+
+**The store holds one sealed column.** §Decision says the store holds "only IDs, timestamps,
+and hashes". Since 2.0.0 `contact_map.last_known_server_payload` also holds the merge base of
+each contact, sealed under the Keystore key (ADR-0018; ADR-0007, second amendment of this day).
+No decrypted content is stored in the clear. The `proton_adjustment` table holds a contact id
+and the kind of an adjustment, never a value.
+
+**`:app` reads through the DAOs.** §Implementation says other modules never touch the database
+directly. The settings host in `:app` reads counts and lists through the DAOs of
+`:core:storage` (the unverified and unsigned lists, the import status). Writes still go through
+`:core:sync`.

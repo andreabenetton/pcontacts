@@ -1,6 +1,6 @@
 # ADR-0004: System integration — AccountAuthenticator + SyncAdapter, with WorkManager fallback
 
-- **Status:** Accepted (amended 2026-12-24 twice)
+- **Status:** Accepted (amended 2026-12-24 three times)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 
@@ -116,3 +116,19 @@ Validation: `LogoutOrchestratorTest` (wipe order, bounded revoke, a store that c
 `RemovedAccountCleanupTest` (Robolectric: our account only, never under a signed-in account, own
 sign-out left alone, a sign-in waits). Not validated on a device.
 
+## Amendment (2026-12-24, third): what the body says that the code does not do, and sign-out as it is
+
+**No `ContentObserver`.** §Decision says a `ContentObserver` is registered on
+`ContactsContract.RawContacts.CONTENT_URI` for the two-way sync. None is: ADR-0018 decided
+against a live observer, and local changes are found by the scan at the start of a sync
+(`supportsUploading="true"` lets the Contacts provider request one after an edit).
+
+**Sign-out** (`LogoutHelper`, `LogoutOrchestrator`), as the review of this day left it:
+
+- It stops a running sync and waits for it to end, for at most 10 seconds; if the sync has not
+  ended, nothing is wiped and the sign-out reports `sync_still_running`.
+- Once begun it runs to its end: the screen that started it may be recreated or closed.
+- It does not need the Contacts permission. Without it the contact rows are left to Android,
+  which removes them with the account.
+- Besides the secrets, the mappings and the outbox it empties the adjustment notes and the
+  cookies of Proton's verification page (ADR-0019).

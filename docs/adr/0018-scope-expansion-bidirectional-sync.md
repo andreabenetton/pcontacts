@@ -5,7 +5,7 @@
 
 # ADR-0018: Scope expansion — bidirectional sync (supersedes ADR-0006)
 
-- **Status:** Accepted (amended 2026-09-22 — the merge base is stored, sealed; photo identity added)
+- **Status:** Accepted (amended 2026-09-22 — the merge base is stored, sealed; photo identity added; 2026-09-24 — a 3-hour interval; 2026-12-24 — the envelope version)
 - **Date:** 2026-05-24
 - **Deciders:** project owner
 - **Related:** ADR-0006 (superseded), ADR-0017 (policies), ADR-0009 (Keystore KEK)
@@ -176,3 +176,9 @@ additions:
 Clarifies the interval set; the triggers are unchanged (periodic +
 "Sync Now", no `ContentObserver`). The configurable interval is now
 1/3/6/12/24h — a step between the hourly and six-hourly cadences.
+
+## Amendment (2026-12-24): the envelope version
+
+§Decision says the merge-base envelope is version 2. It is version 3 since ADR-0017's fourth
+amendment of 2026-11-18. A version 2 base is still read, with a missing phone photo digest read
+as "not known"; a version 1 blob still reads as "no base".

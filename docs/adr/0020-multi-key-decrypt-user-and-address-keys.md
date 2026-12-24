@@ -1,6 +1,6 @@
 # ADR-0020: Decrypt path tries all unlocked user + address keys
 
-- **Status:** Accepted (amended 2026-09-22 — Token signature verification is mandatory; amended 2026-11-17 — the encryption key is chosen from signatures that verify, an encrypted message must prove its integrity, and an organization member's user keys open with their member tokens; amended 2026-12-24 — a key opens only if its passphrase protects it and its private half belongs to its public half)
+- **Status:** Accepted (amended 2026-09-22 — Token signature verification is mandatory; amended 2026-10-06 — extra user keys that do not open are skipped; amended 2026-11-17 — the encryption key is chosen from signatures that verify, an encrypted message must prove its integrity, and an organization member's user keys open with their member tokens; amended 2026-11-18 — the whole envelope is read before plaintext is returned, the deciding signature is the newest one in force; amended 2026-12-24 — a key opens only if its passphrase protects it and its private half belongs to its public half)
 - **Date:** 2026-05-29
 - **Deciders:** pcontacts maintainers
 - **Related:** ADR-0002 (native Kotlin crypto), ADR-0007 (client-side

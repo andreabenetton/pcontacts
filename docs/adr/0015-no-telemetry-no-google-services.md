@@ -1,6 +1,6 @@
 # ADR-0015: No telemetry, no Google Services, no proprietary dependencies
 
-- **Status:** Accepted (amended 2026-09-22 — ADR-0025 carves out one opt-in network path, off by default, to `api.osv.dev` for the runtime advisory check; everything else stands; amended 2026-12-24 — the Lint rules reach every module)
+- **Status:** Accepted (amended 2026-09-22 — ADR-0025 carves out one opt-in network path, off by default, to `api.osv.dev` for the runtime advisory check; everything else stands; amended 2026-12-24 — the Lint rules reach every module; three statements of the Decision as they stand)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 - **Related:** ADR-0001, ADR-0003, ADR-0007, ADR-0009
@@ -103,3 +103,19 @@ and one in `:core:storage` both fail it. The same run enforces `PcontactsSharedP
 
 CI's unit-test list had also left out `:core:advisories:test` and `:core:logging:test`; both
 are in `build.yml` and `release.yml` now.
+
+## Amendment (2026-12-24, second): three statements of the Decision as they stand
+
+- **The license gate is `:app:checkLicense`**, not `:app:dependencyLicenseReport`. It and the
+  root `checkForbiddenDependencies` run in CI and in the release workflow before signing;
+  neither is part of `assembleRelease`, so a local release build runs neither.
+- **No static rule restricts where `OkHttpClient` is constructed.** The detekt rule the
+  Decision names was never written. Today it is constructed in `OkHttpClientFactory`
+  (`:core:proton-api`) and in `OsvClient` (`:core:advisories`) and nowhere else; a rule that
+  fails the build on a third place is owed.
+- **There is no `TELEMETRY_ENABLED` flag.** It was never added; there is no telemetry code for
+  it to gate.
+
+**The log sink is process-wide.** `:core:logging` holds one sink that the app installs at start
+(`ProcessLogSink`, `AndroidLogcatSink`), so that modules built without a logger still reach the
+log. Every record passes the redactor before the sink, as before.

@@ -1,6 +1,6 @@
 # ADR-0009: Secrets storage — EncryptedSharedPreferences + Keystore AEAD, no backup
 
-- **Status:** Accepted (amended 2026-09-22 — direct Keystore AES-GCM, durable wipe; 2026-10-06; 2026-12-24 — the static check exists, each secret sealed under its name; see the *Amendment* sections)
+- **Status:** Accepted (amended 2026-09-22 — direct Keystore AES-GCM, durable wipe; 2026-10-06; 2026-12-24 — the static check exists, each secret sealed under its name, what else the review closed; see the *Amendment* sections)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 - **Related:** ADR-0002, ADR-0008
@@ -195,3 +195,20 @@ another's row opens there. Binding it to its contact is left open.
 Validation: `EncryptedSecretStoreTest` (a moved value does not open; an old value is read and
 sealed again), `KeystoreAesGcmKekInstrumentedTest` on the device Keystore.
 
+## Amendment (2026-12-24, third): what else the review of this day closed
+
+- **Rotated tokens are stored only for the session that is still the stored one.**
+  `SecretStore.rotateTokens(uid, …)` writes a refreshed token pair only while `uid` is the
+  stored session, so a refresh that lands after a sign-out writes nothing back.
+- **A sign-in left unfinished leaves no secrets.** A sign-in abandoned at its last step, or
+  finished without its Android account, is wiped (`SrpLoginOrchestrator.abort`).
+- **Nothing of the session in AccountManager.** The session UID used to be copied into the
+  account's user data, unencrypted and never read. It is no longer written, and old copies are
+  removed when the app starts. §Alternatives already rejected user data for tokens.
+- **The sign-in screen is kept out of captures.** `LoginActivity` sets `FLAG_SECURE`, so the
+  password, the second password and the 2FA code stay out of screenshots, screen recordings,
+  casts and the recent-apps preview. The user can lift this from that screen's own menu
+  ("Allow screenshots"), to capture a sign-in error for a report: the switch is there, and not
+  in Settings, because nobody who cannot sign in can reach Settings. It is off by default and
+  a plain device preference (`UserPreferences.signInScreenshotsAllowed`), kept across a
+  sign-out. It is not a secret and protects none at rest.

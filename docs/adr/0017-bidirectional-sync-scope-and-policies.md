@@ -5,7 +5,7 @@
 
 # ADR-0017: Bidirectional sync — scope and policies
 
-- **Status:** Accepted (amended 2026-09-22 twice, 2026-10-01, 2026-10-07, 2026-10-14 twice, 2026-10-15 three times, 2026-11-17, 2026-12-24 three times — see *Amendments* at the end)
+- **Status:** Accepted (amended 2026-09-22 three times, 2026-10-01, 2026-10-07, 2026-10-14 twice, 2026-10-15 three times, 2026-11-17, 2026-11-18 four times, 2026-12-24 four times — see *Amendments* at the end)
 - **Date:** 2026-05-24
 - **Deciders:** project owner
 - **Related:** ADR-0006 (MVP read-only), ADR-0007 (client-side decrypt), ADR-0008 (Room mapping), ADR-0009 (secrets storage), ADR-0010 (ContactsContract write strategy), ADR-0014 (modulus pinning), ADR-0018 (at-rest protection of the merge base)
@@ -908,3 +908,14 @@ not cover later deletions, other changes still sent, deletions in grace not coun
 `SettingsViewModelTest` and `SyncNotifierTest` for the screen and the notification. Not validated
 on a device.
 
+## Amendment (2026-12-24, fourth): the notification of a held batch, and what counts as due
+
+The third amendment says a notification is posted "once per held batch, from the sync run that
+holds it". More exactly:
+
+- A background run posts it. A run the user started from the app posts none: the status card
+  is on screen and says the same.
+- While the notification shows it is not posted again. Once dismissed, the next background run
+  that still holds the batch posts it again. The first run that holds nothing removes it.
+- A deletion that already failed once and waits for its retry counts toward the batch like one
+  that is due for the first time.

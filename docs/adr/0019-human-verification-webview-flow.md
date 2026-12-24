@@ -1,6 +1,6 @@
 # ADR-0019: Human-verification (9001) handled via in-app WebView
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-24 — who may ask for the page, and what it leaves behind)
 - **Date:** 2026-05-28
 - **Deciders:** repo maintainer
 - **Related:** ADR-0002 (clarifies its no-JavaScript claim), ADR-0007 (decrypt client-side only), ADR-0009 (secrets storage), ADR-0012 (HTTP stack)
@@ -114,3 +114,16 @@ What this makes harder / new obligations:
   organic 9001, check that the captcha renders and completes with the
   resource block active: any `HV: blocked … host=` warning in logcat
   names a host to add to the allowlist. `[U]`
+
+## Amendment (2026-12-24): who may ask for the page, and what it leaves behind
+
+**Only the app's own notification opens the page.** `MainActivity` is exported, so any app
+could start it with the extras of a verification request. The request is now honoured only with
+the random nonce the sync stored when it posted the notification, and once
+(`VerificationRequest`). The nonce is a plain preference: it is not a credential, and it only
+has to be unknown to other apps.
+
+**The page's cookies do not stay.** The WebView's cookies are cleared when the verification
+screen closes, at sign-out and when the account is removed (`CaptchaWebData`).
+
+"No JS engine for protocol work" in §Context is ADR-0002's rule, not ADR-0012's.
