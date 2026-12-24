@@ -330,6 +330,34 @@ class ContactWriteEngineTest {
         assertFalse(entry.quarantined)
     }
 
+    @Test fun push_refuses_to_write_a_contact_whose_proton_copy_has_a_card_it_cannot_read() = runTest {
+        // Review 2026-12-24 (M3): the unknown card was skipped on the way in and dropped on the way out.
+        for (op in listOf(OutboxEntity.OpType.UPDATE, OutboxEntity.OpType.FORCE_UPDATE)) {
+            val api = WriteFakeApi()
+            val outbox = WriteFakeOutboxDao()
+            val contactMap = WriteFakeContactMapDao()
+            val contacts = mutableMapOf("ct-1" to sampleContact("ct-1"))
+            contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+            outbox.enqueue("ct-1", op, "hash-v2", 1_000_000L)
+            val engine = newEngine(
+                api,
+                outbox,
+                contactMap,
+                contacts.locallyEdited(),
+                serverContacts = contacts.mapValues { it.value.copy(unknownCardTypes = listOf(7)) },
+                bases = contacts
+            )
+
+            val report = engine.push()
+
+            assertNull("nothing is sent", api.lastUpdateId)
+            assertEquals(1, report.quarantined)
+            val entry = outbox.entries.values.single()
+            assertTrue(entry.quarantined)
+            assertEquals("Proton's copy has a card of type 7 this version cannot read", entry.lastError)
+        }
+    }
+
     @Test fun push_records_failure_with_backoff_on_5xx() = runTest {
         val api = WriteFakeApi().apply { failWith = http(503) }
         val outbox = WriteFakeOutboxDao()

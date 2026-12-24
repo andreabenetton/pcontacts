@@ -22,7 +22,6 @@ Risks the reviews of 2026-11-17 and 2026-11-18 found in the code; whether Proton
 produce them is not known.
 
 - [ ] Two versions of a contact with the same `ModifyTime`: the pull skips on an equal time. Needs a live test or a guarantee from Proton
-- [ ] A card type this version does not know is dropped when its contact is written back. None is in use today; a write should be refused while such a card is present
 
 ## To validate
 

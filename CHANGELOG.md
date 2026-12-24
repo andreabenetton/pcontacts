@@ -229,6 +229,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   remake groups or mark changes as failed. A sync now stops there and
   is retried, and the import list shows nothing rather than offer a
   move it could not check (ADR-0029, ADR-0022).
+- **A contact holding something this version cannot read is not
+  overwritten.** If Proton ever stores part of a contact in a card
+  type pcontacts does not know, an edit made on the phone would have
+  sent the contact back without that part. Such an edit is now held
+  among the failed changes, with the reason, until a version that
+  reads the type sends it. No such type is in use today (ADR-0029,
+  ADR-0017).
 
 ### Internal
 

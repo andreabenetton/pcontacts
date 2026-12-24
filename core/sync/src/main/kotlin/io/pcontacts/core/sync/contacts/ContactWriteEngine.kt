@@ -675,6 +675,10 @@ class ContactWriteEngine(
     ): Payload? {
         val id = entry.protonContactId
         val server = fetchServerContact(id) ?: return markConflict(entry, "server state unavailable")
+        // An update replaces the contact's cards with the ones this build can read and rewrite: a
+        // card of a type it does not know would be dropped. The change is refused, "Use phone
+        // version" included, and waits among the failed ones (ADR-0029, rule 6).
+        if (server.unknownCardTypes.isNotEmpty()) throw UnknownCardTypeException(server.unknownCardTypes)
         if (signatureFailed(server)) {
             // Every card is signed again on the way out, so an unrelated edit would vouch for
             // content whose signature failed or that was never signed. Only a "Use phone version"
@@ -1062,6 +1066,7 @@ class ContactWriteEngine(
             httpCode != null -> "HTTP $httpCode"
             e is ProtonApiException -> "Proton code ${e.protonCode}"
             e is NoEncryptionKeyException -> "no encryption key"
+            e is UnknownCardTypeException -> "Proton's copy has a card of type ${e.types.joinToString()} this version cannot read"
             e is IOException -> "network error"
             else -> "internal error"
         }

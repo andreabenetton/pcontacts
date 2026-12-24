@@ -5,7 +5,7 @@
 
 # ADR-0017: Bidirectional sync — scope and policies
 
-- **Status:** Accepted (amended 2026-09-22 three times, 2026-10-01, 2026-10-07, 2026-10-14 twice, 2026-10-15 three times, 2026-11-17, 2026-11-18 four times, 2026-12-24 five times — see *Amendments* at the end)
+- **Status:** Accepted (amended 2026-09-22 three times, 2026-10-01, 2026-10-07, 2026-10-14 twice, 2026-10-15 three times, 2026-11-17, 2026-11-18 four times, 2026-12-24 six times — see *Amendments* at the end)
 - **Date:** 2026-05-24
 - **Deciders:** project owner
 - **Related:** ADR-0006 (MVP read-only), ADR-0007 (client-side decrypt), ADR-0008 (Room mapping), ADR-0009 (secrets storage), ADR-0010 (ContactsContract write strategy), ADR-0014 (modulus pinning), ADR-0018 (at-rest protection of the merge base)
@@ -946,3 +946,21 @@ ends as a conflict.
 
 `[A]` unchanged from 2026-10-01: Proton offers no conditional delete, so a change made on Proton
 between the check and the delete request is still lost; the window is one request long.
+
+## Amendment (2026-12-24, sixth): a contact with a card type this build does not know is not written to
+
+`[V]` Proton's client defines four card types (`CONTACT_CARD_TYPE`, mirrored in `CardType`). The
+decrypter skipped a card of any other type, and an update then sent the contact back with the
+cards it could read: the skipped card was gone (second review of 2.7.0, 2026-12-24; ADR-0029,
+rule 6). None is in use today; a fifth type can only come from a newer Proton.
+
+- `ContactProcessor` records the unknown types on the contact (`unknownCardTypes`).
+- An update of such a contact, "Use phone version" included, is not sent. The change goes to the
+  failed changes with the reason "Proton's copy has a card of type N this version cannot read",
+  where Retry sends it once a newer pcontacts reads that type, and Discard drops it.
+- The pull is unchanged: the phone shows what the readable cards hold. A deletion is the user's
+  decision about the whole contact and goes as before.
+
+`[U]` Whether Proton keeps a card that an update leaves out is not known; sending the unknown card
+back as received was rejected for the same reason: what it means next to rewritten cards is not
+known either.
