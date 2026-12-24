@@ -32,6 +32,7 @@
 
     <!-- Mensajes de error de inicio de sesión -->
     <string name="login_error_unreachable">No se pudo conectar con Proton. Comprueba tu conexión y vuelve a intentarlo.</string>
+    <string name="login_error_detail">Detalles: %1$s</string>
     <string name="login_error_srp">Error interno de SRP. Vuelve a intentarlo o repórtalo.</string>
     <string name="login_error_credentials">Error al iniciar sesión. ¿Nombre de usuario o contraseña incorrectos?</string>
     <string name="login_error_refused">Proton rechazó el inicio de sesión (%1$s). Esto no significa que la contraseña sea incorrecta. Vuelve a intentarlo en unos minutos; si sigue ocurriendo, informa de este mensaje.</string>

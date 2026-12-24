@@ -32,6 +32,7 @@
 
     <!-- Messages d'erreur de connexion -->
     <string name="login_error_unreachable">Impossible de joindre Proton. Vérifiez votre connexion et réessayez.</string>
+    <string name="login_error_detail">Détails : %1$s</string>
     <string name="login_error_srp">Erreur SRP interne. Réessayez ou signalez le problème.</string>
     <string name="login_error_credentials">Échec de la connexion. Nom d\'utilisateur ou mot de passe incorrect ?</string>
     <string name="login_error_refused">Proton a refusé la connexion (%1$s). Cela ne signifie pas que le mot de passe est incorrect. Réessayez dans quelques minutes ; si cela se reproduit, signalez ce message.</string>

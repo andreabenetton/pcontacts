@@ -32,6 +32,7 @@
 
     <!-- Login failure messages (keyed off LoginResult.Failed reason codes) -->
     <string name="login_error_unreachable">Could not reach Proton. Check your connection and try again.</string>
+    <string name="login_error_detail">Details: %1$s</string>
     <string name="login_error_srp">Internal SRP error. Try again or report this.</string>
     <string name="login_error_credentials">Sign-in failed. Wrong username or password?</string>
     <string name="login_error_refused">Proton refused the sign-in (%1$s). This does not mean the password is wrong. Try again in a few minutes; if it keeps happening, please report this message.</string>

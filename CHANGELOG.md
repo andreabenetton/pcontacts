@@ -24,6 +24,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   post-quantum keys is still not tested; see the known limitations (#112,
   ADR-0028).
 
+### Fixed
+
+- **A refused sign-in no longer reads "Could not reach Proton".** When
+  Proton refused the app's client version, or answered the first sign-in
+  request with an error, the sign-in screen blamed the connection. It now
+  shows what Proton answered: the HTTP status, Proton's code and the
+  endpoint. A real connection failure names its cause on a "Details" line.
+  A block by Proton at that first request is shown as a block, where it
+  used to ask for an update of pcontacts (#112).
+
 ## [2.6.2] - 2026-12-23
 
 ### Fixed

@@ -151,6 +151,25 @@ class LoginScreenTest {
             .assertIsDisplayed()
     }
 
+    // Issue #112: "Could not reach Proton" alone gave a reporter nothing to pass on.
+    @Test
+    fun an_unreachable_proton_shows_what_there_is_to_report() {
+        val vm = viewModel(
+            attemptLogin = { _, _ -> LoginResult.Failed("info_failed", detail = "UnknownHostException") }
+        )
+
+        composeRule.setContent {
+            LoginScreen(vm, onSuccess = { _, _ -> }, onTwoFactorRequired = {})
+        }
+        composeRule.onNodeWithText("Email or username").performTextInput("alice")
+        composeRule.onNodeWithText("Password").performTextInput("pw")
+        composeRule.onNodeWithText("Sign in").performClick()
+
+        composeRule.waitForIdle()
+        composeRule.onNode(hasText("Could not reach Proton", substring = true)).assertIsDisplayed()
+        composeRule.onNode(hasText("Details: UnknownHostException", substring = true)).assertIsDisplayed()
+    }
+
     @Test
     fun a_failed_attempt_asks_for_the_wiped_password_again() {
         val vm = viewModel(attemptLogin = { _, _ -> LoginResult.Failed("auth_failed") })

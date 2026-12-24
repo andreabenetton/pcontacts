@@ -251,7 +251,7 @@ private fun LoginStatusView(
 @Composable
 private fun friendlyError(reason: String, detail: String?): String = when (reason) {
     "info_failed",
-    "auth_unreachable" -> stringResource(R.string.login_error_unreachable)
+    "auth_unreachable" -> withDetail(stringResource(R.string.login_error_unreachable), detail)
     "srp_failed" -> stringResource(R.string.login_error_srp)
     "auth_failed" -> stringResource(R.string.login_error_credentials)
     "auth_refused" -> stringResource(R.string.login_error_refused, detail.orEmpty())
@@ -259,7 +259,7 @@ private fun friendlyError(reason: String, detail: String?): String = when (reaso
     "auth_version_legacy" -> stringResource(R.string.login_error_auth_version)
     "server_proof_decode_failed",
     "server_proof_mismatch" -> stringResource(R.string.login_error_proof_mismatch)
-    "appversion_rejected" -> stringResource(R.string.login_error_app_version)
+    "appversion_rejected" -> withDetail(stringResource(R.string.login_error_app_version), detail)
     "modulus_unsigned",
     "modulus_signature_invalid",
     "modulus_pin_missing" -> stringResource(R.string.login_error_modulus)
@@ -269,6 +269,11 @@ private fun friendlyError(reason: String, detail: String?): String = when (reaso
     "key_salt_missing" -> stringResource(R.string.login_error_key_salt)
     else -> stringResource(R.string.login_error_generic)
 }
+
+/** [message], then on a line of its own what there is to report about the failure (#112). */
+@Composable
+private fun withDetail(message: String, detail: String?): String =
+    if (detail.isNullOrBlank()) message else message + "\n" + stringResource(R.string.login_error_detail, detail)
 
 @Composable
 internal fun friendlyTotpError(reason: String, detail: String?): String = when (reason) {

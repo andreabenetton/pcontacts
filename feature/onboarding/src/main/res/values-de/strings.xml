@@ -32,6 +32,7 @@
 
     <!-- Fehlermeldungen bei der Anmeldung -->
     <string name="login_error_unreachable">Proton konnte nicht erreicht werden. Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
+    <string name="login_error_detail">Details: %1$s</string>
     <string name="login_error_srp">Interner SRP-Fehler. Versuchen Sie es erneut oder melden Sie dies.</string>
     <string name="login_error_credentials">Anmeldung fehlgeschlagen. Benutzername oder Passwort falsch?</string>
     <string name="login_error_refused">Proton hat die Anmeldung abgelehnt (%1$s). Das heißt nicht, dass das Passwort falsch ist. Versuchen Sie es in einigen Minuten erneut; wenn es weiterhin passiert, melden Sie bitte diese Meldung.</string>
