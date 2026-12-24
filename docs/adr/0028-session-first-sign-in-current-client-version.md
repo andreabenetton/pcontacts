@@ -5,7 +5,7 @@
 
 # ADR-0028: Sign-in opens an unauthenticated session first and identifies as a current Proton client
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-24 — a user's account with post-quantum keys signs in)
 - **Date:** 2026-12-23
 - **Deciders:** project owner
 - **Related:** ADR-0012 (HTTP stack), ADR-0019 (human verification), ADR-0009 (secrets storage)
@@ -75,3 +75,16 @@ device fingerprint is sent: the challenge payload stays empty (`[V]` accepted li
 session is opened first, reused, replaced on 401). `LiveProtonLoginTest` and the daily canary run
 the same flow against the live API. A 401 from `auth/info` on a fresh session, or Code 5003,
 forces a revisit.
+
+## Amendment (2026-12-24): a user's account with post-quantum keys signs in
+
+§Consequences leaves one assumption open: "`[A]` An account with post-quantum keys signs in: not
+validated, no such account is at hand." A user reported on issue #112 on 2026-12-24 that, with
+2.7.0 installed and Proton Sentinel on, they turned post-quantum encryption on; pcontacts asked
+to sign in again, and the sign-in worked first time. Up to 2.6.2 the same opt-in had ended in a
+failed sign-in for other users (#112, #120).
+
+So the assumption holds on one account that is not the project's: `[V]` by that report, for
+sign-in with 2.7.0. Still open: `[A]` the same on an account of the project's own, and what the
+other users who reported the failure see with 2.7.0. Reading and writing cards under a v6 key is
+covered by the captured vectors (ADR-0013, ADR-0020), not by a live account of ours.
