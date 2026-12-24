@@ -413,12 +413,17 @@ private fun StatusRows(viewModel: SettingsViewModel) {
     // One deletion is listed on the card; several get a summary row and a dialog, like the other lists.
     when {
         pendingDeletes.size == 1 -> PendingDeleteRows(pendingDeletes, viewModel::cancelPendingDelete)
-        pendingDeletes.size > 1 -> StatusRow(
-            text = pluralStringResource(R.plurals.pending_delete_count, pendingDeletes.size, pendingDeletes.size),
-            detail = stringResource(R.string.pending_delete_tap_to_review),
-            error = false,
-            onClick = viewModel::showPendingDeletesDialog
-        )
+        pendingDeletes.size > 1 -> {
+            // A batch held for confirmation is the user's to settle: said in the row, in the error colour.
+            val held = pendingDeletes.any { it.held }
+            val detail = if (held) R.string.pending_delete_held else R.string.pending_delete_tap_to_review
+            StatusRow(
+                text = pluralStringResource(R.plurals.pending_delete_count, pendingDeletes.size, pendingDeletes.size),
+                detail = stringResource(detail),
+                error = held,
+                onClick = viewModel::showPendingDeletesDialog
+            )
+        }
     }
     if (conflicts.isNotEmpty()) ConflictRows(conflicts, viewModel::resolveContactConflict)
     AdjustedContactsRow(viewModel)
@@ -427,7 +432,9 @@ private fun StatusRows(viewModel: SettingsViewModel) {
         PendingDeletesDialog(
             deletes = pendingDeletes,
             onCancel = viewModel::cancelPendingDelete,
-            onDismiss = viewModel::dismissPendingDeletesDialog
+            onDismiss = viewModel::dismissPendingDeletesDialog,
+            onConfirmHeld = viewModel::confirmHeldDeletes,
+            onKeepHeld = viewModel::keepHeldDeletes
         )
     }
     if (quarantinedDialogOpen) {

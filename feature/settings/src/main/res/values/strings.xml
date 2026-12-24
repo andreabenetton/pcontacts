@@ -92,6 +92,10 @@
     <string name="pending_delete_grace">Deletions are sent to Proton after a 1-hour grace period.</string>
     <string name="pending_delete_tap_to_review">Sent to Proton after a 1-hour grace period. Tap to see or cancel them.</string>
     <string name="pending_delete_cancel">Cancel</string>
+    <string name="pending_delete_held">Not sent to Proton: this many deletions at once need your confirmation. Tap to review.</string>
+    <string name="pending_delete_held_explain">Many contacts were deleted on this phone at once. They are deleted from Proton only if you confirm, and that cannot be undone. Keeping them brings them back on this phone.</string>
+    <string name="pending_delete_held_confirm">Delete on Proton</string>
+    <string name="pending_delete_held_keep">Keep all</string>
 
     <plurals name="conflict_count">
         <item quantity="one">%d contact with sync conflicts</item>

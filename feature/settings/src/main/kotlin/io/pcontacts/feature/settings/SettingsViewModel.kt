@@ -53,6 +53,8 @@ class SettingsViewModel(
     private val queryAdjustedContacts: suspend () -> List<AdjustedContact> = { emptyList() },
     private val dismissAdjustment: suspend (AdjustedContact) -> Unit = {},
     private val cancelDelete: suspend (String) -> Unit = {},
+    /** The user confirmed the deletions that were held as a batch: they go on the next sync. */
+    private val confirmHeldDeletes: suspend () -> Unit = {},
     private val resolveConflict: suspend (String, ConflictResolution) -> Unit = { _, _ -> },
     private val queryContactsAccessApps: suspend () -> List<ContactsAccessApp> = { emptyList() },
     private val querySystemContactsAccessApps: suspend () -> List<ContactsAccessApp> = { emptyList() },
@@ -387,6 +389,25 @@ class SettingsViewModel(
                 is SettingsActionResult.Success -> SettingsUiState.SignedOut
                 is SettingsActionResult.Failure -> SettingsUiState.SignOutFailed(result.reason)
             }
+        }
+    }
+
+    /** "Delete on Proton" for a held batch of deletions (ADR-0017, 2026-12-24). */
+    fun confirmHeldDeletes() {
+        scope.launch {
+            withContext(workDispatcher) { confirmHeldDeletes.invoke() }
+            refreshSyncStatus()
+            triggerSyncNow()
+        }
+    }
+
+    /** "Keep all": every held deletion is cancelled, and the next sync brings the contacts back. */
+    fun keepHeldDeletes() {
+        val held = _pendingDeletes.value.filter { it.held }
+        scope.launch {
+            withContext(workDispatcher) { held.forEach { cancelDelete(it.protonContactId) } }
+            refreshSyncStatus()
+            triggerSyncNow()
         }
     }
 

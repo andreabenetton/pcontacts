@@ -302,6 +302,34 @@ class SettingsScreenTest {
         assertEquals(listOf("ct-abc123def456"), cancelled)
     }
 
+    /** A batch of deletions held for confirmation (ADR-0017, 2026-12-24): the row says so, the dialog settles it. */
+    @Test
+    fun a_held_batch_of_deletions_is_confirmed_from_its_dialog() {
+        var confirmations = 0
+        val dispatcher = UnconfinedTestDispatcher()
+        val vm = SettingsViewModel(
+            syncNow = { SettingsActionResult.Success() },
+            signOut = { SettingsActionResult.Success() },
+            queryPendingDeletes = { List(11) { PendingDelete("ct-$it", 1000L, held = true) } },
+            confirmHeldDeletes = { confirmations++ },
+            scope = TestScope(dispatcher),
+            workDispatcher = dispatcher
+        )
+
+        composeRule.setContent {
+            SettingsScreen(vm, SettingsActions(onSignedOut = {}))
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasText("need your confirmation", substring = true)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Keep all").assertIsDisplayed()
+        composeRule.onNodeWithText("Delete on Proton").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, confirmations)
+    }
+
     @Test
     fun conflict_banner_shows_with_resolve_button() {
         val vm = viewModel(

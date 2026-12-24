@@ -92,6 +92,10 @@
     <string name="pending_delete_grace">Les suppressions sont envoyées à Proton après un délai de grâce d\'une heure.</string>
     <string name="pending_delete_tap_to_review">Envoyées à Proton après un délai de grâce d\'une heure. Touchez pour les voir ou les annuler.</string>
     <string name="pending_delete_cancel">Annuler</string>
+    <string name="pending_delete_held">Non envoyé à Proton : autant de suppressions à la fois demandent votre confirmation. Touchez pour les vérifier.</string>
+    <string name="pending_delete_held_explain">De nombreux contacts ont été supprimés d\'un coup sur ce téléphone. Ils ne sont supprimés de Proton que si vous le confirmez, et c\'est irréversible. Si vous les conservez, ils reviennent sur ce téléphone.</string>
+    <string name="pending_delete_held_confirm">Supprimer sur Proton</string>
+    <string name="pending_delete_held_keep">Tout conserver</string>
 
     <plurals name="conflict_count">
         <item quantity="one">%d contact avec des conflits de synchronisation</item>

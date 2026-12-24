@@ -64,7 +64,13 @@ private fun PendingDeleteLine(delete: PendingDelete, onCancel: (String) -> Unit)
 }
 
 @Composable
-internal fun PendingDeletesDialog(deletes: List<PendingDelete>, onCancel: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun PendingDeletesDialog(
+    deletes: List<PendingDelete>,
+    onCancel: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirmHeld: () -> Unit,
+    onKeepHeld: () -> Unit
+) {
     // The last cancel empties the list: nothing left to show.
     if (deletes.isEmpty()) {
         LaunchedEffect(Unit) { onDismiss() }
@@ -75,7 +81,14 @@ internal fun PendingDeletesDialog(deletes: List<PendingDelete>, onCancel: (Strin
         title = { Text(pluralStringResource(R.plurals.pending_delete_count, deletes.size, deletes.size)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text(text = stringResource(R.string.pending_delete_grace), style = MaterialTheme.typography.bodySmall)
+                if (deletes.any { it.held }) {
+                    HeldDeletesNotice(onConfirmHeld, onKeepHeld)
+                } else {
+                    Text(
+                        text = stringResource(R.string.pending_delete_grace),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 deletes.forEach { del -> PendingDeleteLine(del, onCancel) }
             }
@@ -84,4 +97,18 @@ internal fun PendingDeletesDialog(deletes: List<PendingDelete>, onCancel: (Strin
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.unverified_dialog_close)) }
         }
     )
+}
+
+/** A batch of deletions too large to send unasked (ADR-0017, 2026-12-24): what it is, and the two ways out. */
+@Composable
+private fun HeldDeletesNotice(onConfirm: () -> Unit, onKeep: () -> Unit) {
+    Text(
+        text = stringResource(R.string.pending_delete_held_explain),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error
+    )
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(onClick = onKeep) { Text(stringResource(R.string.pending_delete_held_keep)) }
+        TextButton(onClick = onConfirm) { Text(stringResource(R.string.pending_delete_held_confirm)) }
+    }
 }

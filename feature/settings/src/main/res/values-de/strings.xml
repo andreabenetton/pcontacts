@@ -92,6 +92,10 @@
     <string name="pending_delete_grace">Löschungen werden nach einer einstündigen Karenzzeit an Proton gesendet.</string>
     <string name="pending_delete_tap_to_review">Werden nach einer Wartezeit von 1 Stunde an Proton gesendet. Tippen, um sie anzusehen oder abzubrechen.</string>
     <string name="pending_delete_cancel">Abbrechen</string>
+    <string name="pending_delete_held">Nicht an Proton gesendet: So viele Löschungen auf einmal müssen Sie bestätigen. Zum Prüfen tippen.</string>
+    <string name="pending_delete_held_explain">Auf diesem Telefon wurden viele Kontakte auf einmal gelöscht. Bei Proton werden sie nur gelöscht, wenn Sie es bestätigen; das lässt sich nicht rückgängig machen. Wenn Sie sie behalten, erscheinen sie wieder auf diesem Telefon.</string>
+    <string name="pending_delete_held_confirm">Bei Proton löschen</string>
+    <string name="pending_delete_held_keep">Alle behalten</string>
 
     <plurals name="conflict_count">
         <item quantity="one">%d Kontakt mit Synchronisierungskonflikten</item>

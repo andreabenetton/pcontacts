@@ -84,7 +84,9 @@ data class PendingDelete(
     val protonContactId: String,
     val createdAt: Long,
     /** From the deleted row the provider still keeps; null once it is gone. */
-    val displayName: String? = null
+    val displayName: String? = null,
+    /** Due, but part of a batch too large to send without the user's confirmation (ADR-0017, 2026-12-24). */
+    val held: Boolean = false
 )
 
 /** Which outbound operation a quarantined change was carrying. */

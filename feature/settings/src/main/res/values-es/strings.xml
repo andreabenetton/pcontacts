@@ -92,6 +92,10 @@
     <string name="pending_delete_grace">Las eliminaciones se envían a Proton tras un período de gracia de 1 hora.</string>
     <string name="pending_delete_tap_to_review">Se envían a Proton tras un periodo de gracia de 1 hora. Toca para verlas o cancelarlas.</string>
     <string name="pending_delete_cancel">Cancelar</string>
+    <string name="pending_delete_held">No enviado a Proton: tantas eliminaciones a la vez necesitan tu confirmación. Toca para revisarlas.</string>
+    <string name="pending_delete_held_explain">Se eliminaron muchos contactos a la vez en este teléfono. Solo se eliminan de Proton si lo confirmas, y eso no se puede deshacer. Si los conservas, vuelven a este teléfono.</string>
+    <string name="pending_delete_held_confirm">Eliminar en Proton</string>
+    <string name="pending_delete_held_keep">Conservar todos</string>
 
     <plurals name="conflict_count">
         <item quantity="one">%d contacto con conflictos de sincronización</item>
