@@ -6,7 +6,7 @@ package io.pcontacts.core.storage
 import android.content.Context
 import android.content.SharedPreferences
 import io.pcontacts.core.logging.Logger
-import io.pcontacts.core.logging.NoOpSink
+import io.pcontacts.core.logging.ProcessLogSink
 import io.pcontacts.core.logging.RedactingLogger
 import java.io.File
 import java.security.GeneralSecurityException
@@ -145,7 +145,7 @@ class EncryptedSecretStore internal constructor(
 
         fun create(
             context: Context,
-            logger: Logger = RedactingLogger(tag = "SecretStore", sink = NoOpSink)
+            logger: Logger = RedactingLogger(tag = "SecretStore", sink = ProcessLogSink)
         ): EncryptedSecretStore {
             val app = context.applicationContext
             if (purgeLegacy(app, KeystoreAesGcmKek(LEGACY_MASTER_KEY_ALIAS), logger)) {
