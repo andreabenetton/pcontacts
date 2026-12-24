@@ -229,3 +229,11 @@ fun List<LinkedContactRow>.filteredBy(filter: LinkedImportFilter, query: String 
         row.name?.contains(needle, ignoreCase = true) == true || row.sources.contains(needle, ignoreCase = true)
     }
 }
+
+/**
+ * How many of the [selected] contacts an import moves into Proton. Counted over every row: a
+ * selection outlives a change of filter or search, and the import takes it whole, so counting
+ * the rows on screen understated what was about to be moved (review 2026-12-24).
+ */
+fun List<LinkedContactRow>.movesAmong(selected: Set<Long>): Int =
+    count { it.contactId in selected && it.move == RowMove.MOVES }

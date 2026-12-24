@@ -159,6 +159,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it never appeared. It now shows once when no sync has completed for
   a day (or two sync intervals, if that is longer) and goes away with
   the next completed sync.
+- **Bulk import says how many contacts it really moves.** The "will be
+  moved into Proton" note counted only the rows on screen, so selected
+  contacts hidden by a filter or a search were moved without being
+  counted.
 
 ### Internal
 

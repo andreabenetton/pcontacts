@@ -54,6 +54,16 @@ class LinkedImportListViewModelTest {
         assertEquals(rows, rows.filteredBy(LinkedImportFilter.ALL, "  "))
     }
 
+    @Test fun the_moves_note_counts_selected_rows_a_filter_or_search_hides() {
+        // Review 2026-12-24: only rows on screen were counted; the import takes the whole selection.
+        val all = rows + LinkedContactRow(3L, "Bo", "Phone", inProton = false, newFields = 2, move = RowMove.MOVES)
+        val selected = setOf(2L, 3L)
+
+        assertEquals(0, all.filteredBy(LinkedImportFilter.ALL, "zoe").movesAmong(selected))
+        assertEquals(1, all.movesAmong(selected))
+        assertEquals(0, all.movesAmong(setOf(1L, 2L)))
+    }
+
     @Test fun bulk_import_reports_progress_then_result_clears_selection_and_rescans() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         var scans = 0

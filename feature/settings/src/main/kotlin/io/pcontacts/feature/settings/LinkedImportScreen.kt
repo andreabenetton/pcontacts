@@ -78,7 +78,8 @@ fun LinkedImportScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     // Hoisted so the scroll position outlives the rescan that follows every import.
     val listState = rememberLazyListState()
-    val visible = (state as? LinkedImportListState.Ready)?.rows?.filteredBy(filter, query).orEmpty()
+    val rows = (state as? LinkedImportListState.Ready)?.rows.orEmpty()
+    val visible = rows.filteredBy(filter, query)
 
     ImportOutcomes(importViewModel, listViewModel, snackbarHostState)
 
@@ -90,7 +91,7 @@ fun LinkedImportScreen(
             if (selected.isNotEmpty()) {
                 SelectionBar(
                     count = selected.size,
-                    moves = visible.count { it.contactId in selected && it.move == RowMove.MOVES },
+                    moves = rows.movesAmong(selected),
                     onSelectAll = { listViewModel.selectAll(visible.map { it.contactId } - imported) },
                     onClear = listViewModel::clearSelection,
                     onImport = listViewModel::importSelected
