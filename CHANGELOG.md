@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **A key opens only with the key password, and only as itself.** A
+  private key that was not protected by a passphrase opened with any
+  password, and the protected part of the user's own key opened under
+  another key's public half. Proton is not known to send such keys; a
+  server that did could have had a key of its own trusted as the user's,
+  for checking signatures and for encrypting what pcontacts sends. Both
+  are now refused, as Proton's own apps refuse them (ADR-0020).
+
 ### Fixed
 
 - **"Sign out" is available while a sync is running.** The button was

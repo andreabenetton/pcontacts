@@ -1,6 +1,6 @@
 # ADR-0020: Decrypt path tries all unlocked user + address keys
 
-- **Status:** Accepted (amended 2026-09-22 — Token signature verification is mandatory; amended 2026-11-17 — the encryption key is chosen from signatures that verify, an encrypted message must prove its integrity, and an organization member's user keys open with their member tokens)
+- **Status:** Accepted (amended 2026-09-22 — Token signature verification is mandatory; amended 2026-11-17 — the encryption key is chosen from signatures that verify, an encrypted message must prove its integrity, and an organization member's user keys open with their member tokens; amended 2026-12-24 — a key opens only if its passphrase protects it and its private half belongs to its public half)
 - **Date:** 2026-05-29
 - **Deciders:** pcontacts maintainers
 - **Related:** ADR-0002 (native Kotlin crypto), ADR-0007 (client-side
@@ -324,3 +324,52 @@ one, only a future encryption subkey), and seven `key-selection-*`
 vectors: rings made by OpenPGP.js with those dates, each with the key
 `Key.getEncryptionKey()` chose, which `CapturedVectorsTest` requires
 BouncyCastle to choose too (review of 2026-11-18, R3).
+
+## Amendment (2026-12-24): a key opens only if the passphrase protects it and it is one key
+
+Unlocking a key proved less than it seemed to. BouncyCastle hands out
+the private key of an unprotected secret key packet without looking at
+the passphrase, and a passphrase protects the secret material only: the
+public key packet, the user ID and every self-signature around it are
+not covered. The key ring arrives from the server, which does not hold
+the key password. It could therefore send
+
+- a key of its own with no protection, which opened with any passphrase;
+- the user's own protected secret material under the public packets of
+  a key it made, which opened with the right passphrase as that key.
+
+Either way the key joined the verification set, so cards signed with it
+read as verified (T5), and as the primary user key it was the key cards
+were encrypted to. Reproduced against the built module before the fix.
+
+`BouncyCastleKeyUnlock.unlock` now refuses
+
+- a ring in which any secret key is not protected by a cipher, as `[V]`
+  `@protontech/crypto` `importPrivateKey` does when a passphrase is
+  given ("If a passphrase is given, but the key is already decrypted,
+  importing fails"; OpenPGP.js `SecretKeyPacket.decrypt`, "Key packet is
+  already decrypted");
+- a ring in which a secret key holds no secret material (a stub), which
+  used to end in a `NullPointerException` the callers that skip a key
+  did not catch;
+- a ring whose primary private key does not belong to its public key: a
+  signature made with the private half must verify under the public
+  half. `[V]` OpenPGP.js `decryptKey` validates the primary's private
+  parameters against the public ones (`SecretKeyPacket.validate`); the
+  signature check gives the same answer for every algorithm. Subkeys are
+  bound to the primary by signatures that are verified before a subkey
+  is used to encrypt (first amendment of 2026-11-17).
+
+`[A]` Proton never ships an unprotected or stub key in `User.Keys` or
+`Address.Keys`; a ring refused here is skipped like any key that does
+not open, and stops the run when it is the primary.
+
+Validation: `BouncyCastleKeyUnlockTest` — an unprotected key is refused
+with any passphrase; a key whose cipher is "none" is refused whatever
+its S2K usage says; the user's secret material under another key's
+public packets is refused while that ring with its own material opens;
+a key without secret material is refused as a key that does not open.
+The captured vectors still pass: OpenPGP.js writes most of their keys
+unprotected, so `CapturedVectorsTest` gives those a passphrase first
+(review of 2026-12-24). Not validated live: needs a server that sends
+such a key.

@@ -4,8 +4,13 @@
 package io.pcontacts.core.crypto.openpgp
 
 import org.bouncycastle.bcpg.ArmoredOutputStream
+import org.bouncycastle.bcpg.BCPGInputStream
+import org.bouncycastle.bcpg.BCPGOutputStream
+import org.bouncycastle.bcpg.ContainedPacket
 import org.bouncycastle.bcpg.HashAlgorithmTags
+import org.bouncycastle.bcpg.Packet
 import org.bouncycastle.bcpg.PublicKeyPacket
+import org.bouncycastle.bcpg.SecretKeyPacket
 import org.bouncycastle.bcpg.SymmetricKeyAlgorithmTags
 import org.bouncycastle.bcpg.sig.KeyFlags
 import org.bouncycastle.jce.provider.BouncyCastleProvider
@@ -25,6 +30,7 @@ import org.bouncycastle.openpgp.operator.bc.BcPBESecretKeyEncryptorBuilder
 import org.bouncycastle.openpgp.operator.bc.BcPGPContentSignerBuilder
 import org.bouncycastle.openpgp.operator.bc.BcPGPDigestCalculatorProvider
 import org.bouncycastle.openpgp.operator.jcajce.JcaPGPKeyPair
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.security.KeyPairGenerator
 import java.util.Date
@@ -90,9 +96,11 @@ internal object TestKeyGen {
     /**
      * Generates an RSA-2048 keypair encrypted under `passphrase` and
      * returns the ASCII-armored secret key block — the same shape
-     * `core/v4/users` ships in `User.Keys[i].PrivateKey`.
+     * `core/v4/users` ships in `User.Keys[i].PrivateKey`. A null
+     * `passphrase` leaves the secret key unprotected, which Proton never
+     * ships.
      */
-    fun rsa2048Armored(passphrase: CharArray, identity: String = "pcontacts-test"): String {
+    fun rsa2048Armored(passphrase: CharArray?, identity: String = "pcontacts-test"): String {
         val rsa = KeyPairGenerator.getInstance("RSA", BouncyCastleProvider.PROVIDER_NAME)
         rsa.initialize(2048)
         val rsaKeyPair = rsa.generateKeyPair()
@@ -114,8 +122,7 @@ internal object TestKeyGen {
             signSubpacket.generate(),
             null,
             BcPGPContentSignerBuilder(pgpKeyPair.publicKey.algorithm, HashAlgorithmTags.SHA512),
-            BcPBESecretKeyEncryptorBuilder(SymmetricKeyAlgorithmTags.AES_256, checksumCalc)
-                .build(passphrase)
+            passphrase?.let(BcPBESecretKeyEncryptorBuilder(SymmetricKeyAlgorithmTags.AES_256, checksumCalc)::build)
         )
 
         val secretRing: PGPSecretKeyRing = keyRingGen.generateSecretKeyRing()
@@ -165,6 +172,36 @@ internal object TestKeyGen {
         val out = ByteArrayOutputStream()
         ArmoredOutputStream(out).use { ring.encode(it) }
         return out.toString(Charsets.US_ASCII)
+    }
+
+    /** The unprotected ring [armored] under [passphrase]: same key material, same signatures. */
+    fun protect(armored: String, passphrase: CharArray): String {
+        val sha1 = BcPGPDigestCalculatorProvider().get(HashAlgorithmTags.SHA1)
+        val encryptor = BcPBESecretKeyEncryptorBuilder(SymmetricKeyAlgorithmTags.AES_256, sha1).build(passphrase)
+        return armor(PGPSecretKeyRing.copyWithNewPassword(parseRing(armored), null, encryptor))
+    }
+
+    /**
+     * The single-key ring [armored] with its secret key packet rebuilt by [rebuild]; every other
+     * packet (user ID, signatures) is kept. For rings no honest client writes.
+     */
+    fun repacked(armored: String, rebuild: (SecretKeyPacket) -> SecretKeyPacket): String {
+        val out = ByteArrayOutputStream()
+        ArmoredOutputStream(out).use { armoredOut ->
+            val packetsOut = BCPGOutputStream(armoredOut)
+            packets(armored).forEach { packet ->
+                ((if (packet is SecretKeyPacket) rebuild(packet) else packet) as ContainedPacket).encode(packetsOut)
+            }
+        }
+        return out.toString(Charsets.US_ASCII)
+    }
+
+    /** The secret key packet of the single-key ring [armored]. */
+    fun secretPacket(armored: String): SecretKeyPacket = packets(armored).filterIsInstance<SecretKeyPacket>().single()
+
+    private fun packets(armored: String): List<Packet> {
+        val input = BCPGInputStream(ByteArrayInputStream(parseRing(armored).encoded))
+        return generateSequence { input.readPacket() }.toList()
     }
 
     fun primaryPrivate(ring: PGPSecretKeyRing, passphrase: CharArray): PGPPrivateKey {

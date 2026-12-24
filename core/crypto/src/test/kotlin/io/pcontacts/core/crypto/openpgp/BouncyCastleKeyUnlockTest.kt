@@ -3,6 +3,8 @@
 
 package io.pcontacts.core.crypto.openpgp
 
+import org.bouncycastle.bcpg.SecretKeyPacket
+import org.bouncycastle.bcpg.SymmetricKeyAlgorithmTags
 import org.bouncycastle.bcpg.sig.KeyFlags
 import org.bouncycastle.openpgp.PGPEncryptedDataList
 import org.bouncycastle.openpgp.PGPPublicKey
@@ -108,6 +110,76 @@ class BouncyCastleKeyUnlockTest {
         assertThrows(KeyUnlockException::class.java) {
             BouncyCastleKeyUnlock.unlock(armoredPrivateKey = "", passphrase = CharArray(0))
         }
+    }
+
+    @Test fun a_key_without_passphrase_protection_is_refused_whatever_the_passphrase() {
+        // Review 2026-12-24: BouncyCastle hands such a key out without the passphrase, so a
+        // server that does not know the key password could plant a key of its own.
+        val armored = TestKeyGen.rsa2048Armored(passphrase = null)
+
+        for (passphrase in listOf("the-users-key-password", "")) {
+            val error = assertThrows(KeyUnlockException::class.java) {
+                BouncyCastleKeyUnlock.unlock(armored, passphrase.toCharArray())
+            }
+            assertEquals("key is not protected by a passphrase", error.message)
+        }
+    }
+
+    @Test fun a_key_whose_cipher_is_none_is_refused_whatever_its_s2k_usage_says() {
+        val protected = TestKeyGen.rsa2048Armored(passphrase = PASSPHRASE.copyOf())
+        val armored = TestKeyGen.repacked(protected) {
+            SecretKeyPacket(
+                it.publicKeyPacket,
+                SymmetricKeyAlgorithmTags.NULL,
+                it.s2KUsage,
+                it.s2K,
+                it.iv,
+                it.secretKeyData
+            )
+        }
+
+        assertThrows(KeyUnlockException::class.java) { BouncyCastleKeyUnlock.unlock(armored, PASSPHRASE.copyOf()) }
+    }
+
+    @Test fun secret_material_the_passphrase_opens_under_another_keys_public_packets_is_refused() {
+        // The passphrase protects the secret material only. The user's own protected material
+        // under the public key, user ID and self-signature of a key the server made would
+        // otherwise unlock as that key: its signatures would verify, and cards would be
+        // encrypted to it (review 2026-12-24).
+        val own = TestKeyGen.rsa2048Armored(passphrase = PASSPHRASE.copyOf())
+        val foreign = TestKeyGen.rsa2048Armored(passphrase = OTHER.copyOf(), identity = "someone-else")
+        val ownSecret = TestKeyGen.secretPacket(own)
+        val armored = TestKeyGen.repacked(foreign) {
+            SecretKeyPacket(
+                it.publicKeyPacket,
+                ownSecret.encAlgorithm,
+                ownSecret.s2KUsage,
+                ownSecret.s2K,
+                ownSecret.iv,
+                ownSecret.secretKeyData
+            )
+        }
+
+        val error = assertThrows(KeyUnlockException::class.java) {
+            BouncyCastleKeyUnlock.unlock(armored, PASSPHRASE.copyOf())
+        }
+        assertEquals("private key does not belong to the public key it comes with", error.message)
+        // The same ring with its own secret material still opens.
+        assertNotNull(BouncyCastleKeyUnlock.unlock(foreign, OTHER.copyOf()))
+    }
+
+    @Test fun a_key_without_secret_material_is_refused_as_a_key_that_does_not_open() {
+        // BouncyCastle returns no private key for it; that was a NullPointerException, which
+        // the callers that skip a key that does not open do not catch.
+        val protected = TestKeyGen.rsa2048Armored(passphrase = PASSPHRASE.copyOf())
+        val armored = TestKeyGen.repacked(protected) {
+            SecretKeyPacket(it.publicKeyPacket, it.encAlgorithm, it.s2KUsage, it.s2K, it.iv, ByteArray(0))
+        }
+
+        val error = assertThrows(KeyUnlockException::class.java) {
+            BouncyCastleKeyUnlock.unlock(armored, PASSPHRASE.copyOf())
+        }
+        assertEquals("key holds no secret material", error.message)
     }
 
     @Test fun a_sign_only_rsa_primary_is_not_an_encryption_key_its_encryption_subkey_is() {

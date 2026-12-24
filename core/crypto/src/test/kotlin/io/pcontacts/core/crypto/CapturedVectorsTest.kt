@@ -7,6 +7,7 @@ import io.pcontacts.core.crypto.bcrypt.ComputeKeyPassword
 import io.pcontacts.core.crypto.bcrypt.SrpHashPassword
 import io.pcontacts.core.crypto.openpgp.BouncyCastleKeyUnlock
 import io.pcontacts.core.crypto.openpgp.BouncyCastleOpenPgpService
+import io.pcontacts.core.crypto.openpgp.TestKeyGen
 import io.pcontacts.core.crypto.openpgp.UnlockedKey
 import io.pcontacts.core.crypto.openpgp.VerificationStatus
 import org.junit.Assert.assertArrayEquals
@@ -104,8 +105,15 @@ class CapturedVectorsTest {
         // Import the OpenPGP.js-generated key via BouncyCastle.
         // The public key is extracted from the secret key ring — we don't
         // need to parse armoredPublicKey separately.
-        val passphrase = entry.jsonString("passphrase").orEmpty()
-        val unlocked = BouncyCastleKeyUnlock.unlock(armoredPrivateKey, passphrase.toCharArray())
+        // OpenPGP.js hands out most vector keys unprotected, and unlock refuses such a key
+        // (review 2026-12-24): those get a passphrase here, the key itself unchanged.
+        val passphrase = entry.jsonString("passphrase")
+        val unlocked = if (passphrase != null) {
+            BouncyCastleKeyUnlock.unlock(armoredPrivateKey, passphrase.toCharArray())
+        } else {
+            val given = "vector-passphrase".toCharArray()
+            BouncyCastleKeyUnlock.unlock(TestKeyGen.protect(armoredPrivateKey, given.copyOf()), given)
+        }
 
         when (operation) {
             "signDetached" -> verifySignDetached(service, label, plaintext, entry, unlocked)

@@ -3,15 +3,20 @@
 
 package io.pcontacts.core.crypto.openpgp
 
+import org.bouncycastle.bcpg.HashAlgorithmTags
+import org.bouncycastle.bcpg.SecretKeyPacket
+import org.bouncycastle.bcpg.SymmetricKeyAlgorithmTags
 import org.bouncycastle.bcpg.sig.KeyFlags
 import org.bouncycastle.openpgp.PGPException
 import org.bouncycastle.openpgp.PGPPublicKey
 import org.bouncycastle.openpgp.PGPSecretKey
 import org.bouncycastle.openpgp.PGPSecretKeyRing
 import org.bouncycastle.openpgp.PGPSignature
+import org.bouncycastle.openpgp.PGPSignatureGenerator
 import org.bouncycastle.openpgp.PGPUtil
 import org.bouncycastle.openpgp.bc.BcPGPObjectFactory
 import org.bouncycastle.openpgp.operator.bc.BcPBESecretKeyDecryptorBuilder
+import org.bouncycastle.openpgp.operator.bc.BcPGPContentSignerBuilder
 import org.bouncycastle.openpgp.operator.bc.BcPGPContentVerifierBuilderProvider
 import org.bouncycastle.openpgp.operator.bc.BcPGPDigestCalculatorProvider
 import java.io.ByteArrayInputStream
@@ -60,8 +65,16 @@ object BouncyCastleKeyUnlock {
      *                           is responsible for zeroing this array; we make a copy
      *                           for BouncyCastle, so zeroing on return is safe.
      *
+     * The passphrase must be what gives the key: `[V]` `@protontech/crypto` `importPrivateKey`
+     * with a passphrase refuses a key that is "already decrypted", and OpenPGP.js `decryptKey`
+     * validates the private parameters against the public ones. The ring arrives from the
+     * server, which does not hold the passphrase; without both checks it could hand out a key
+     * it controls and have it trusted as the user's own (review 2026-12-24).
+     *
      * @throws KeyUnlockException if the armored block is malformed, contains no
-     *         secret key ring, or the passphrase is wrong.
+     *         secret key ring, the passphrase is wrong, a key in the ring is not protected by
+     *         a passphrase or holds no secret material, or the primary's private key is not
+     *         the one its public key belongs to.
      */
     fun unlock(armoredPrivateKey: String, passphrase: CharArray): UnlockedKey {
         PgpProvider.ensureProvider()
@@ -89,11 +102,18 @@ object BouncyCastleKeyUnlock {
 
         val allKeys = mutableListOf<PgpPrivateKeyHandle>()
         for (sk in ring.secretKeys) {
-            val priv = try {
+            // BouncyCastle hands out an unprotected key without looking at the passphrase. No
+            // cipher means unprotected, whatever the S2K usage octet says.
+            val unprotected = sk.s2KUsage == SecretKeyPacket.USAGE_NONE ||
+                sk.keyEncryptionAlgorithm == SymmetricKeyAlgorithmTags.NULL
+            if (unprotected) throw KeyUnlockException("key is not protected by a passphrase")
+            val extracted = try {
                 sk.extractPrivateKey(decryptor)
             } catch (pgp: PGPException) {
                 throw KeyUnlockException(notOpened(sk, pgp), pgp)
             }
+            // Null for a key packet without secret material (a stub).
+            val priv = extracted ?: throw KeyUnlockException("key holds no secret material")
             allKeys += PgpPrivateKeyHandle(raw = priv, pubKey = sk.publicKey)
         }
         if (allKeys.isEmpty()) {
@@ -101,13 +121,40 @@ object BouncyCastleKeyUnlock {
         }
 
         val primaryKey = ring.secretKey
+        val primary = allKeys.first { it.raw.keyID == primaryKey.keyID }
+        // The passphrase protects the secret material only: the public packets around it, and
+        // with them the user ID and every binding, could be another key's.
+        if (!signsForItsPublicKey(primary)) {
+            throw KeyUnlockException("private key does not belong to the public key it comes with")
+        }
         val encryptionKey = encryptionKey(primaryKey.publicKey, ring.publicKeys.asSequence().toList())
         return UnlockedKey(
-            private = allKeys.first { it.raw.keyID == primaryKey.keyID },
+            private = primary,
             public = PgpPublicKeyHandle(raw = primaryKey.publicKey),
             allPrivateKeys = allKeys,
             encryptionPublicKeys = listOfNotNull(encryptionKey?.let { PgpPublicKeyHandle(raw = it) })
         )
+    }
+
+    /**
+     * Whether a signature made with [key]'s private half verifies under its public half: the
+     * check that the two are one key, for any algorithm. OpenPGP.js compares the parameters
+     * themselves (`SecretKeyPacket.validate`) `[V]`; a primary always signs, so this is the
+     * same answer. Anything BouncyCastle throws on the way is a mismatch.
+     */
+    private fun signsForItsPublicKey(key: PgpPrivateKeyHandle): Boolean = try {
+        val generator = PGPSignatureGenerator(
+            BcPGPContentSignerBuilder(key.pubKey.algorithm, HashAlgorithmTags.SHA512),
+            key.pubKey
+        )
+        generator.init(PGPSignature.BINARY_DOCUMENT, key.raw)
+        generator.update(KEY_CHECK_MESSAGE)
+        val signature = generator.generate()
+        signature.init(BcPGPContentVerifierBuilderProvider(), key.pubKey)
+        signature.update(KEY_CHECK_MESSAGE)
+        signature.verify()
+    } catch (_: Exception) {
+        false
     }
 
     /**
@@ -201,6 +248,7 @@ object BouncyCastleKeyUnlock {
     }
 
     private const val MILLIS_PER_SECOND = 1000L
+    private val KEY_CHECK_MESSAGE = "pcontacts key check".toByteArray(Charsets.US_ASCII)
     private val SELF_CERTIFICATIONS = setOf(
         PGPSignature.DEFAULT_CERTIFICATION,
         PGPSignature.NO_CERTIFICATION,
