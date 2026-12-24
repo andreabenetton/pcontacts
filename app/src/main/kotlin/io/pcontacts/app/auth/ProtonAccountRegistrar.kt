@@ -28,7 +28,6 @@ internal object ProtonAccountRegistrar {
 
     fun register(
         context: Context,
-        uid: String,
         username: String,
         logger: Logger? = null
     ): Account {
@@ -41,8 +40,6 @@ internal object ProtonAccountRegistrar {
             // RawContacts row tied to it) and just refresh its state.
             logger?.info { "account already registered — refreshing state" }
         }
-        accountManager.setUserData(account, "proton_uid", uid)
-
         ContentResolver.setIsSyncable(account, ContactsContract.AUTHORITY, 1)
         ContentResolver.setSyncAutomatically(account, ContactsContract.AUTHORITY, true)
 
@@ -58,4 +55,20 @@ internal object ProtonAccountRegistrar {
         SyncRequests.requestNow(context, account)
         return account
     }
+
+    /**
+     * Releases up to 2.7.0 also wrote the session UID into the account's user data, which
+     * Android keeps unencrypted in its accounts database and nothing here ever read (review
+     * 2026-12-24). The session lives in the SecretStore only; this removes the old copy.
+     */
+    fun dropLegacyUserData(context: Context) {
+        val accountManager = AccountManager.get(context)
+        accountManager.getAccountsByType(PROTON_ACCOUNT_TYPE).forEach { account ->
+            if (accountManager.getUserData(account, LEGACY_UID_KEY) != null) {
+                accountManager.setUserData(account, LEGACY_UID_KEY, null)
+            }
+        }
+    }
+
+    private const val LEGACY_UID_KEY = "proton_uid"
 }

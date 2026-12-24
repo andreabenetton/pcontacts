@@ -56,6 +56,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its session at the moment of signing out could store the new tokens
   after the wipe. Renewed tokens are now stored only while their session
   is still the one signed in.
+- **A sign-in that is left unfinished leaves nothing behind.** Pressing
+  Back while the last step of a sign-in ran, or just after it, could
+  leave the session and the sealed key password on the phone with no
+  account using them. Both cases are now wiped.
+- **The session id is no longer copied into Android's account
+  database.** It was written there unencrypted and never read; the copy
+  is removed when the app starts.
 
 ### Fixed
 

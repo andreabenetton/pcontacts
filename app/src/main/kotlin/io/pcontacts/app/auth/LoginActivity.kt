@@ -130,7 +130,7 @@ class LoginActivity : ComponentActivity() {
                     when (step) {
                         SignInStep.SECOND_PASSWORD -> SecondPasswordScreen(
                             viewModel = viewModel,
-                            onSuccess = { uid, username -> finishWithAccount(uid, username) },
+                            onSuccess = { _, username -> finishWithAccount(username) },
                             onCancel = { viewModel.reset() },
                             onHumanVerificationRequired = { url -> launchHumanVerification(url) },
                             modifier = Modifier.padding(padding),
@@ -138,7 +138,7 @@ class LoginActivity : ComponentActivity() {
                         )
                         SignInStep.TWO_FACTOR -> TwoFactorScreen(
                             viewModel = viewModel,
-                            onSuccess = { uid, username -> finishWithAccount(uid, username) },
+                            onSuccess = { _, username -> finishWithAccount(username) },
                             onCancel = { viewModel.reset() },
                             onHumanVerificationRequired = { url -> launchHumanVerification(url) },
                             modifier = Modifier.padding(padding),
@@ -146,7 +146,7 @@ class LoginActivity : ComponentActivity() {
                         )
                         SignInStep.CREDENTIALS -> LoginScreen(
                             viewModel = viewModel,
-                            onSuccess = { uid, username -> finishWithAccount(uid, username) },
+                            onSuccess = { _, username -> finishWithAccount(username) },
                             onTwoFactorRequired = { /* handled by state-driven branch */ },
                             onHumanVerificationRequired = { url -> launchHumanVerification(url) },
                             modifier = Modifier.padding(padding),
@@ -196,12 +196,11 @@ class LoginActivity : ComponentActivity() {
         super.finish()
     }
 
-    private fun finishWithAccount(uid: String, username: String) {
+    private fun finishWithAccount(username: String) {
         // The one-time re-login after the 2.0 secret-store upgrade is done.
         SharedPreferencesUserPreferences(this).secretsStorageUpgraded = false
         ProtonAccountRegistrar.register(
             context = this,
-            uid = uid,
             username = username,
             logger = RedactingLogger(tag = "Login", sink = AndroidLogcatSink())
         )
