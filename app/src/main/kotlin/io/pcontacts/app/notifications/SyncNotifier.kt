@@ -5,6 +5,7 @@ package io.pcontacts.app.notifications
 
 import android.Manifest
 import android.accounts.Account
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -111,6 +112,25 @@ class SyncNotifier(private val context: Context) {
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID_CONTACT_PROBLEMS)
     }
 
+    /**
+     * A batch of deletions made on the phone waits for the user's confirmation before it goes
+     * to Proton (ADR-0017, 2026-12-24); the sync card settles it. Said once: while it is
+     * showing, later runs do not post it again. Cleared by [clearDeletesHeld].
+     */
+    fun notifyDeletesHeld() {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (manager.activeNotifications.any { it.id == NOTIFICATION_ID_DELETES_HELD }) return
+        post(
+            id = NOTIFICATION_ID_DELETES_HELD,
+            title = R.string.notification_deletes_held_title,
+            text = R.string.notification_deletes_held_text
+        )
+    }
+
+    fun clearDeletesHeld() {
+        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID_DELETES_HELD)
+    }
+
     fun notifyPersistentFailure(
         @Suppress("UNUSED_PARAMETER") account: Account,
         @Suppress("UNUSED_PARAMETER") reason: String
@@ -174,5 +194,6 @@ class SyncNotifier(private val context: Context) {
         private const val NOTIFICATION_ID_ADVISORY = 9005
         private const val NOTIFICATION_ID_CONTACT_PROBLEMS = 9006
         private const val NOTIFICATION_ID_UPDATE_REQUIRED = 9007
+        private const val NOTIFICATION_ID_DELETES_HELD = 9008
     }
 }

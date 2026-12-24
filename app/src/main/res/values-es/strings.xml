@@ -22,6 +22,8 @@
     <string name="notification_verification_text">Toca para completar la verificación y reanudar la sincronización de contactos.</string>
     <string name="notification_update_required_title">pcontacts necesita una actualización</string>
     <string name="notification_update_required_text">Proton ya no acepta esta versión de pcontacts, así que los contactos no se sincronizan. Actualiza la aplicación para reanudarla.</string>
+    <string name="notification_deletes_held_title">Hay eliminaciones pendientes de tu confirmación</string>
+    <string name="notification_deletes_held_text">Se eliminaron muchos contactos a la vez en este teléfono. No se eliminan de Proton hasta que lo confirmes en pcontacts, donde también puedes conservarlos.</string>
     <string name="notification_reauth_title">Se requiere iniciar sesión</string>
     <string name="notification_reauth_text">Tu sesión ha caducado. Inicia sesión de nuevo para reanudar la sincronización de contactos.</string>
     <string name="notification_reauth_storage_upgrade_text">pcontacts 2.0 guarda tu sesión con un cifrado más robusto y vinculado al dispositivo. Inicia sesión de nuevo una vez; tus contactos sincronizados se eliminan de este teléfono y se vuelven a descargar por completo en la primera sincronización.</string>

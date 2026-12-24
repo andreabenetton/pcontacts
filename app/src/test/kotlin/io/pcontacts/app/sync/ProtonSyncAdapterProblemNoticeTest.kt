@@ -81,6 +81,37 @@ class ProtonSyncAdapterProblemNoticeTest {
         assertEquals(0, prefs.syncProblemsNotified)
     }
 
+    private fun holding(deletes: Int) = ProtonSyncAdapter(
+        app,
+        syncRunner = { _, _, _ ->
+            WriteReport(heldDeletes = deletes) to
+                SyncReport(totalServer = 4, inserted = 0, updated = 0, deleted = 0, unchanged = 4, failed = 0)
+        },
+        userPreferences = prefs,
+        settingsInitializer = { _, _, _ -> true }
+    )
+
+    @Test fun a_held_batch_of_deletions_is_said_once_and_cleared_when_nothing_is_held() {
+        // Review 2026-12-24: queued deletions went to Proton after an hour with nobody told.
+        run(holding(deletes = 40))
+        val posted = notifications().single()
+        assertEquals(
+            app.getString(R.string.notification_deletes_held_title),
+            posted.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+        )
+
+        run(holding(deletes = 41))
+        assertEquals("not posted again while it shows", 1, notifications().size)
+
+        run(holding(deletes = 0))
+        assertTrue(notifications().isEmpty())
+    }
+
+    @Test fun a_manual_run_does_not_announce_held_deletions() {
+        run(holding(deletes = 40), manual = true)
+        assertTrue(notifications().isEmpty())
+    }
+
     @Test fun a_manual_run_stays_quiet_because_the_card_is_on_screen() {
         run(adapter(readFailed = 2), manual = true)
         assertTrue(notifications().isEmpty())

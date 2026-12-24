@@ -32,6 +32,7 @@ import io.pcontacts.core.protoncontacts.ProtonAdjustment
 import io.pcontacts.core.storage.SharedPreferencesUserPreferences
 import io.pcontacts.core.storage.db.DatabaseFactory
 import io.pcontacts.core.sync.auth.LogoutOrchestrator
+import io.pcontacts.core.sync.contacts.BulkDeleteGuard
 import io.pcontacts.core.sync.contacts.ChangeOp
 import io.pcontacts.core.sync.contacts.LOCAL_REMOVED_CONFLICT
 import io.pcontacts.core.sync.contacts.SERVER_DELETED_CONFLICT
@@ -99,6 +100,8 @@ class SettingsHost(
                 SyncBootstrap.dismissProtonAdjustment(context, item.protonContactId, adjustment)
             },
             cancelDelete = ::cancelPendingDelete,
+            // Deletions queued up to now are confirmed; the sync the view model asks for sends them.
+            confirmHeldDeletes = { userPrefs.bulkDeleteApprovedAtMillis = System.currentTimeMillis() },
             resolveConflict = ::resolveConflict,
             queryContactsAccessApps = { ContactsAccessApps.list(activity, ContactsAccessKind.USER) },
             querySystemContactsAccessApps = { ContactsAccessApps.list(activity, ContactsAccessKind.SYSTEM) },
@@ -272,6 +275,8 @@ class SettingsHost(
     /** Names come from the deleted rows the provider still keeps (ADR-0007: never from Room). */
     private suspend fun queryPendingDeletes(): List<PendingDelete> {
         val entries = db.outboxDao().listPendingDeletes()
+        val held = BulkDeleteGuard.held(entries, System.currentTimeMillis(), userPrefs.bulkDeleteApprovedAtMillis)
+            .mapTo(HashSet()) { it.id }
         val rawIds = entries.associate { entry ->
             entry.protonContactId to db.contactMapDao().findByProtonId(entry.protonContactId)?.androidRawContactId
         }
@@ -280,7 +285,8 @@ class SettingsHost(
             PendingDelete(
                 protonContactId = entry.protonContactId,
                 createdAt = entry.createdAt,
-                displayName = rawIds[entry.protonContactId]?.let { names[it] }
+                displayName = rawIds[entry.protonContactId]?.let { names[it] },
+                held = entry.id in held
             )
         }
     }

@@ -117,6 +117,7 @@ class ProtonSyncAdapter(
             recordRun(writeReport, readReport)
             val manual = extras.getBoolean(ContentResolver.SYNC_EXTRAS_MANUAL, false)
             announceProblems(writeReport, readReport, manual)
+            announceHeldDeletes(writeReport.heldDeletes, manual)
         } catch (e: CancellationException) {
             // A cancelled run (the framework's onSyncCanceled) is neither a failure nor a run.
             throw e
@@ -214,6 +215,19 @@ class ProtonSyncAdapter(
                 notifier.notifyContactProblems(problems)
                 userPreferences.syncProblemsNotified = problems
             }
+        }
+    }
+
+    /**
+     * A batch of deletions that waits for the user's confirmation (ADR-0017, 2026-12-24). A
+     * background run says so; a manual run stays quiet, the card being on screen. Cleared by
+     * the first run that holds nothing.
+     */
+    private fun announceHeldDeletes(held: Int, manual: Boolean) {
+        if (held == 0) {
+            notifier.clearDeletesHeld()
+        } else if (!manual) {
+            notifier.notifyDeletesHeld()
         }
     }
 

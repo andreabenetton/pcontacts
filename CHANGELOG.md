@@ -30,6 +30,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   signed contact with such a part is listed as not verified, and an edit
   of it asks first, as it does after a failed signature check (ADR-0017).
 
+- **A large batch of deletions is no longer sent to Proton unasked.**
+  Contacts deleted on the phone are deleted on Proton an hour later, where
+  it cannot be undone. That applied to any number of them, with no
+  notification: a contacts app that cleans up, or a mistaken "select
+  all", could empty the Proton address book. More than 10 deletions at
+  once now wait: a notification says so, and the sync card offers "Delete
+  on Proton" or "Keep all". Ten or fewer go as before (ADR-0017).
 - **Removing the account in Android's settings now signs out.** Removing
   the Proton Contacts account from Android's account settings, not with
   "Sign out" in the app, removed the contacts and nothing else: the session
