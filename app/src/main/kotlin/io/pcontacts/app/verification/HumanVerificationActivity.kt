@@ -103,6 +103,11 @@ class HumanVerificationActivity : ComponentActivity() {
         webView.loadUrl(url)
     }
 
+    override fun onDestroy() {
+        if (isFinishing) CaptchaWebData.clear(logger)
+        super.onDestroy()
+    }
+
     /**
      * Proton's page above the statement every pcontacts screen ends with, so a captcha shown by
      * this app is not mistaken for Proton's own app. The WebView's configuration is untouched.

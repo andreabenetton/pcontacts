@@ -19,6 +19,7 @@ import android.content.pm.PackageManager
 import android.provider.ContactsContract
 import androidx.core.content.ContextCompat
 import io.pcontacts.app.sync.SyncRunGate
+import io.pcontacts.app.verification.CaptchaWebData
 import io.pcontacts.core.sync.AuthBootstrap
 import io.pcontacts.core.sync.auth.LogoutResult
 import kotlinx.coroutines.CoroutineDispatcher
@@ -87,7 +88,7 @@ class LogoutHelper(
                 provider = provider,
                 removeAndroidAccount = ::removeAccountBlocking
             )
-            return orchestrator.logout(account)
+            return orchestrator.logout(account).also { CaptchaWebData.clear() }
         } finally {
             // releaseUnstableContentProviderClient is API 24+; the unstable
             // variant doesn't kill our process if the provider dies, which

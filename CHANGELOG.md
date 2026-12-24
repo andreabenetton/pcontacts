@@ -63,6 +63,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The session id is no longer copied into Android's account
   database.** It was written there unencrypted and never read; the copy
   is removed when the app starts.
+- **Signing out also removes the notes about adjusted contacts and the
+  cookies of Proton's verification page.** Both stayed on the phone
+  after a sign-out. The cookies now go as soon as the verification
+  screen closes.
 
 ### Fixed
 

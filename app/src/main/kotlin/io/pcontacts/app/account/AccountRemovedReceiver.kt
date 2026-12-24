@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import io.pcontacts.app.logging.AndroidLogcatSink
 import io.pcontacts.app.sync.SyncRunGate
+import io.pcontacts.app.verification.CaptchaWebData
 import io.pcontacts.core.logging.RedactingLogger
 import io.pcontacts.core.sync.AuthBootstrap
 import kotlinx.coroutines.CancellationException
@@ -97,4 +98,5 @@ internal object RemovedAccountCleanup {
 
     private suspend fun wipeStoredAccount(context: Context, accountName: String?): List<String> =
         AuthBootstrap.createAccountRemovalCleanup(context).wipeAfterAccountRemoval(accountName)
+            .also { CaptchaWebData.clear() }
 }

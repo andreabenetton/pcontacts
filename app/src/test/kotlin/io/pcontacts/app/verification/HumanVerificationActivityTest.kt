@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Looper
 import android.util.AndroidRuntimeException
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.widget.TextView
@@ -19,6 +20,7 @@ import io.pcontacts.core.logging.NoOpSink
 import io.pcontacts.core.logging.RedactingLogger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,6 +60,23 @@ class HumanVerificationActivityTest {
     /** True when the guard answers the resource with an empty body. */
     private fun blocksResource(url: String): Boolean =
         guard.shouldInterceptRequest(null, request(url, mainFrame = false)) != null
+
+    @Test
+    fun closing_the_captcha_screen_clears_the_cookies_its_page_set() {
+        // Review 2026-12-24: they stayed in the WebView profile, through a sign-out too.
+        ShadowWebView.setCurrentWebViewPackage(PackageInfo())
+        val cookies = CookieManager.getInstance()
+        cookies.setCookie("https://verify.proton.me", "Session-Id=abc")
+        val controller = Robolectric.buildActivity(HumanVerificationActivity::class.java, intentWithUrl())
+        controller.get().secretStoreSetter = { { _, _ -> } }
+        controller.setup()
+        assertEquals("Session-Id=abc", cookies.getCookie("https://verify.proton.me"))
+
+        controller.get().finish()
+        controller.pause().stop().destroy()
+
+        assertNull(cookies.getCookie("https://verify.proton.me"))
+    }
 
     @Test
     fun missing_url_finishes_canceled() {
