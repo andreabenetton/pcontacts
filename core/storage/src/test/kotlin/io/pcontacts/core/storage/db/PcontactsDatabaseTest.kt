@@ -221,6 +221,9 @@ class PcontactsDatabaseTest {
 
         dao.delete("ct-1", "name_shortened")
         assertEquals(listOf(ProtonAdjustmentEntity("ct-2", "email_trimmed", 1_500L)), dao.listAll())
+
+        dao.deleteAll()
+        assertTrue(dao.listAll().isEmpty())
     }
 
     @Test fun count_live_excludes_deleted_rows() = runTest {

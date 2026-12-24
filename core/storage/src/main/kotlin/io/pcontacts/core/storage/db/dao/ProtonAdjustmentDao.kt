@@ -20,4 +20,8 @@ interface ProtonAdjustmentDao {
 
     @Query("DELETE FROM proton_adjustment WHERE proton_contact_id = :protonContactId AND kind = :kind")
     suspend fun delete(protonContactId: String, kind: String)
+
+    /** Sign-out: the rows name Proton contact ids of the account that is leaving. */
+    @Query("DELETE FROM proton_adjustment")
+    suspend fun deleteAll()
 }
