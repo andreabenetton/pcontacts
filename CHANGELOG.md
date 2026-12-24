@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sync failed, and so did every sync after it. The step is now done in
   parts. The lists of unverified and unsigned contacts had the same
   limit and came up empty beyond it; they are read in parts too.
+- **A group renamed on Proton is renamed on the phone.** Only new groups
+  were written, so the phone kept the old name.
 - **"Use phone version" no longer replaces Proton's photo with the
   phone's copy.** Android keeps a reduced copy of a contact photo.
   Choosing the phone version in a conflict about anything else sent that

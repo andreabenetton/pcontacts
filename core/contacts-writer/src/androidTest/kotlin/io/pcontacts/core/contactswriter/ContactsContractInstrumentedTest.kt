@@ -493,6 +493,69 @@ class ContactsContractInstrumentedTest {
     }
 
     @Test
+    fun a_label_renamed_on_proton_is_renamed_on_the_phone() {
+        val writer = LocalGroupsWriter(testProvider)
+        val before = writer.reconcile(testAccount, listOf(ProtonLabel("label-n", "Old name")))
+
+        val after = writer.reconcile(testAccount, listOf(ProtonLabel("label-n", "New name")))
+
+        assertEquals("the same row", before, after)
+        val title = testProvider.query(
+            Groups.CONTENT_URI,
+            arrayOf(Groups.TITLE),
+            "${Groups._ID} = ?",
+            arrayOf(after.getValue("label-n").toString()),
+            null
+        )!!.use { cursor ->
+            cursor.moveToFirst()
+            cursor.getString(0)
+        }
+        assertEquals("New name", title)
+    }
+
+    @Test
+    fun a_group_deleted_as_a_contacts_app_deletes_it_is_made_anew_and_purged_last() {
+        val writer = LocalGroupsWriter(testProvider)
+        val labels = listOf(ProtonLabel("label-d1", "Deleted"), ProtonLabel("label-d2", "Kept"))
+        val before = writer.reconcile(testAccount, labels)
+        val row = ContactRow(
+            sourceId = "proton-gd1",
+            displayName = "GroupDeleted",
+            emails = listOf("gd@proton.me"),
+            groupRowIds = before.values.sorted()
+        )
+        BatchApplier(testProvider).apply(testAccount, listOf(RawContactOpIntent.CreateContact(row)))
+        val rawId = findRawContactBySourceId("proton-gd1")!!
+
+        // Not as a sync adapter: the row stays as a tombstone and its memberships go.
+        testProvider.delete(ContentUris.withAppendedId(Groups.CONTENT_URI, before.getValue("label-d1")), null, null)
+
+        assertEquals(
+            "the provider drops the memberships of a deleted group",
+            listOf(before.getValue("label-d2")),
+            RawContactDataReader(testProvider).readGroupRowIds(rawId)
+        )
+        assertEquals(setOf("label-d1"), writer.deletedLabelIds(testAccount))
+        assertEquals(mapOf(before.getValue("label-d2") to "label-d2"), writer.labelIdsByRowId(testAccount))
+
+        val after = writer.reconcile(testAccount, labels)
+
+        assertEquals(setOf("label-d1", "label-d2"), after.keys)
+        assertEquals("the kept group keeps its row", before["label-d2"], after["label-d2"])
+        assertEquals(
+            "the label stays unknown to the push until the purge",
+            mapOf(after.getValue("label-d2") to "label-d2"),
+            writer.labelIdsByRowId(testAccount)
+        )
+
+        writer.purgeDeleted(testAccount)
+
+        assertTrue(writer.deletedLabelIds(testAccount).isEmpty())
+        assertEquals(after.entries.associate { (label, id) -> id to label }, writer.labelIdsByRowId(testAccount))
+        assertEquals("the purge leaves the new group", after, writer.reconcile(testAccount, labels))
+    }
+
+    @Test
     fun group_membership_links_contact_to_group() {
         val writer = LocalGroupsWriter(testProvider)
         val labels = listOf(ProtonLabel("label-gm", "TestGroup"))
