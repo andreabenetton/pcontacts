@@ -5,8 +5,8 @@
 
 # Proton API research
 
-Date: 2026-05-24. Last validated against the live Proton production
-API on the same date.
+First written 2026-05-24; last live validation 2026-12-23 (the
+session-first sign-in, ADR-0028). Each section carries its own date.
 
 Primary sources:
 
@@ -67,8 +67,10 @@ Every request to the Proton API must carry these headers `[V]`:
 |---|---|---|
 | `accept` | `application/vnd.protonmail.v1+json` | Always |
 | `x-pm-appversion` | `android-mail@<semver>` | Always |
-| `x-pm-uid` | `<UID from auth response>` | After login |
-| `Authorization` | `Bearer <AccessToken>` | After login |
+| `x-enforce-unauthsession` | `true` | `POST auth/v4/sessions` only (ADR-0028) |
+| `x-pm-uid` | UID of the session (`auth/v4/sessions`; `auth` keeps it) | Every request after the session is opened |
+| `Authorization` | `Bearer <AccessToken>` (the session's, then the one `auth` returns) | Every request after the session is opened |
+| `x-pm-human-verification-token`, `x-pm-human-verification-token-type` | the stored captcha token, `captcha` | While a verification token is stored (ADR-0019) |
 | `x-pm-locale` | `<e.g. en_US>` | Optional |
 
 ### `x-pm-appversion` validation
@@ -145,6 +147,9 @@ go-srp compiled to WASM.
 ### 3.1 High-level flow
 
 ```
+0. POST auth/v4/sessions  (x-enforce-unauthsession: true)   [V] live 2026-12-23
+   → {UID, AccessToken}; steps 1 and 6 travel on them (ADR-0028)
+
 1. POST core/v4/auth/info  {Username, Intent:"Proton"}     [V]
    → {Modulus, ServerEphemeral, Version, Salt, SRPSession}
 
@@ -171,6 +176,7 @@ go-srp compiled to WASM.
 9. GET core/v4/users → User.Keys[]                           [V]
 10. GET core/v4/keys/salts → KeySalts[]                      [V]
 11. keyPassword = computeKeyPassword(password, KeySalt)       [V]
+    (the second password when `PasswordMode` is 2)
 12. Persist {UID, AccessToken, RefreshToken, keyPassword}
 ```
 
@@ -331,7 +337,8 @@ This is a **different bcrypt operation** from `hashPassword`:
 - On 401: single-flight `POST auth/refresh {RefreshToken}` under a
   mutex. Update tokens. Replay original request once.
 - On 429: Fibonacci backoff (1s, 2s, 3s, 5s, 8s) honouring
-  `Retry-After`. Cap at 5 retries.
+  `Retry-After`. Cap at 5 retries. A POST is not retried, and no single
+  wait exceeds 30 s (ADR-0012).
 - On 9001 (human verification): surface as typed exception. Never
   auto-retry.
 
@@ -349,6 +356,16 @@ These endpoint shapes are verified from WebClients source `[V]`:
 | POST | `contacts/v4/contacts` | Yes | Create/import |
 | PUT | `contacts/v4/contacts/{id}` | Yes | Update (replaces entire Cards[]) |
 | PUT | `contacts/v4/contacts/delete` | Yes | Bulk delete |
+| PUT | `contacts/v4/contacts/emails/label` | Yes | Add a contact group to contact emails (ADR-0027) |
+| PUT | `contacts/v4/contacts/emails/unlabel` | Yes | Remove a contact group from contact emails (ADR-0027) |
+
+The app also calls these, outside the contacts API:
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `auth/v4/sessions` | Opens the unauthenticated session, `[V]` live 2026-12-23 (ADR-0028) |
+| GET | `core/v4/labels` | Contact groups (`Type=2`). `[U]` the source was not re-read at the pin; every sync with groups and the daily canary exercise it |
+| GET | `core/v4/addresses` | Address keys. `[U]` as above |
 
 **Never used:** `GET contacts/v4/contacts/export` — this is the
 server-side decrypt path, forbidden by ADR-0007.
@@ -407,10 +424,12 @@ All previously listed `[A]` markers have been validated (2026-05-24):
 
 `tools/vectors/capture.js` generates test vectors for:
 
-- `computeKeyPassword` — 3 vectors (ASCII short, ASCII long,
-  UTF-8 with Unicode characters).
-- `srpHashPassword` — 3 vectors (same password/salt combinations,
+- `computeKeyPassword` — 4 vectors (ASCII short, ASCII long,
+  UTF-8 with Unicode characters among them).
+- `srpHashPassword` — 4 vectors (same password/salt combinations,
   with a 256-byte test modulus).
+- `openPgp` — 12 vectors (key unlock, decrypt, verify, encryption-key
+  selection, a v6 post-quantum key).
 
 Vectors are stored at
 `core/crypto/src/test/resources/proton-crypto-vectors.json` and

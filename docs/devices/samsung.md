@@ -88,7 +88,7 @@ its `contacts.xml` declares an `EditSchema`
 and leaves read-only accounts out of the "Save contact to" list. Adding
 one made the account appear in Samsung's list too.
 
-**Fix (cross-device, unreleased):** `contacts.xml` declares an
+**Fix (cross-device, shipped in 2.3.0):** `contacts.xml` declares an
 `EditSchema` limited to the fields pcontacts carries both ways. Tested on
 the A40 on 2026-10-06: "PContacts" appeared in the list, a contact saved
 there was created on Proton at the next sync, with its name and number.

@@ -10,7 +10,7 @@
 - JDK 17 (Temurin recommended)
 - Android SDK with platform 37 (the build downloads it when the SDK
   licenses are accepted)
-- Gradle 9.8 (the wrapper handles this); Android Gradle Plugin 9, which
+- Gradle 9.9.4 (the wrapper handles this); Android Gradle Plugin 9, which
   compiles Kotlin itself
 
 ## Debug build
@@ -82,10 +82,13 @@ Tag a commit with `vX.Y.Z` and push. The `release.yml` workflow runs
 in the protected `release` GitHub Environment (see below) and:
 
 1. Waits for the environment's required reviewer to approve the run.
-2. Validates the Gradle wrapper checksum, then re-runs the same gates
-   as `build.yml` — every module's unit tests, detekt, lint, the
-   forbidden-dependency and license checks — before any secret is
-   read. A tag is not trusted to come from a green commit. Both Gradle
+2. Validates the Gradle wrapper checksum, checks that the tag names
+   `versionName` and that the tagged commit already passed every
+   `build.yml` job, then repeats the fast gates — every module's unit
+   tests, detekt, lint, the forbidden-dependency, no-server-export and
+   license checks — before any secret is read. The emulator tests, the
+   R8 build, the reproducible build and the vulnerability check are not
+   repeated: the check on the tagged commit covers them. Both Gradle
    runs of this workflow retry a dependency download that Maven Central
    throttles (HTTP 429) for up to 8.5 minutes instead of failing after
    3 seconds; a tag run cannot save a Gradle cache of its own, so it
@@ -99,8 +102,8 @@ in the protected `release` GitHub Environment (see below) and:
    then falls back to environment variables.
 5. Runs `assembleRelease` — produces a signed APK.
 6. Computes SHA-256 checksums.
-7. Creates a GitHub Release with the APK and checksums attached.
-8. Shreds the decoded keystore from the runner.
+7. Shreds the decoded keystore from the runner.
+8. Creates a GitHub Release with the APK and checksums attached.
 
 Every action in every workflow is pinned to a full commit SHA with the
 release tag as a trailing comment; Dependabot's `github-actions`
@@ -165,18 +168,21 @@ the tagged commit and the published release APK.
 ## Running the test suites
 
 ```bash
-# Pure-JVM unit tests (fast, no emulator needed):
+# Unit tests of the pure-JVM modules (fast, no emulator needed):
 ./gradlew :core:crypto:test \
           :core:proton-api:test \
           :core:proton-contacts:test \
+          :core:advisories:test \
+          :core:logging:test \
+          :tools:lint:test
+
+# Unit tests of the Android modules, on the JVM via Robolectric (slower first run):
+./gradlew :app:testDebugUnitTest \
+          :core:storage:test \
+          :core:contacts-writer:test \
           :core:sync:test \
           :feature:onboarding:test \
           :feature:settings:test
-
-# Android-library tests via Robolectric (slower first run):
-./gradlew :core:storage:test \
-          :core:contacts-writer:test \
-          :tools:lint:test
 
 # Android lint on the debug build; it checks every module, the project's own rules included:
 ./gradlew :app:lintDebug
@@ -189,12 +195,13 @@ the tagged commit and the published release APK.
 
 # Instrumented tests (requires connected device or emulator):
 ./gradlew :core:contacts-writer:connectedDebugAndroidTest \
+          :core:storage:connectedDebugAndroidTest \
           :core:sync:connectedDebugAndroidTest \
           :feature:onboarding:connectedDebugAndroidTest \
           :feature:settings:connectedDebugAndroidTest
 ```
 
-GitHub Actions runs all of the above plus `:app:assembleRelease` on every push / PR. Instrumented tests run on API 26 and 33 emulators.
+GitHub Actions runs all of the above plus `detekt`, `:app:checkLicense`, the dependency-audit checks and `:app:assembleRelease` on every push / PR. Instrumented tests run on API 26, 33 and 35 emulators (minSdk, the long-standing lane, targetSdk).
 
 ## Vulnerability scanning
 
@@ -236,10 +243,11 @@ The `vulnerability-scan` job of `.github/workflows/build.yml` runs
   matches a `<packageUrl regex>`. Every `<suppress>` entry needs a
   `<notes>` block saying why the advisory does not apply and a
   re-evaluation date. Rules:
-  - Pin the exact artifact version in the package URL wherever the
-    reasoning depends on how a specific version bundles or uses the code
-    (the WorkManager inspector jar is the example). A later bump then
-    re-opens the advisory by design, so it gets assessed again.
+  - Pin the exact artifact version in a `<packageUrl>` wherever the
+    reasoning depends on how a specific version bundles or uses the
+    code. A later bump then re-opens the advisory by design, so it gets
+    assessed again. The audit tasks read `<notes>`, `<cve>` and
+    `<packageUrl>` only: a `<filePath>` pins nothing.
   - Open the notes with `False positive:` only when the advisory concerns
     a different product than the artifact, and list the advisory by id:
     never match a whole group or artifact with that label. osv.dev reports
@@ -421,17 +429,17 @@ Follow this sequence exactly. Do not tag until the build is verified.
 - [ ] Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
       The tag will be `vX.Y.Z`; the release workflow refuses a tag whose
       version differs from `versionName`.
-- [ ] Turn the `## [X.Y.Z] - Unreleased` entry in `CHANGELOG.md` into
-      `## [X.Y.Z] - YYYY-MM-DD` and point its link reference at the
-      release tag. `README.md`'s status line stops saying "unreleased".
+- [ ] Rename `## [Unreleased]` in `CHANGELOG.md` to
+      `## [X.Y.Z] - YYYY-MM-DD` and add its `[X.Y.Z]:` link reference to
+      the release tag. Update the "Latest release" line in `README.md`
+      §Status (version, changelog anchor, date).
 - [ ] Update `README.md` status section if the release changes the
       project's maturity level (e.g. pre-release → stable).
 - [ ] Update `docs/ROADMAP.md` — remove the items this release ships
       (the roadmap lists only open items; shipped work is the changelog's).
 - [ ] Nothing to do for F-Droid metadata. It is **not** stored in this
-      repo — see [§F-Droid](#f-droid). Once the app is published,
-      F-Droid's `checkupdates` bot picks up the new signed tag on its
-      own (`UpdateCheckMode: Tags` + `AutoUpdateMode: Version`).
+      repo — see [§F-Droid](#f-droid). F-Droid's `checkupdates` bot
+      picks up the new signed tag on its own (`UpdateCheckMode: Tags` + `AutoUpdateMode: Version`).
 - [ ] Create fastlane changelogs for the new `versionCode` in every
       locale directory under `fastlane/metadata/android/*/changelogs/<versionCode>.txt`
       (currently en-US, de-DE, es-ES, fr-FR, it-IT, ru-RU, zh-CN; 500 characters max each).
@@ -472,7 +480,7 @@ git push
 Wait until the `build` workflow is green on that commit — every job:
 unit tests, lint, the three emulator legs, the R8 release build, the
 reproducible build and the dependency scan. The release workflow
-checks this and stops otherwise; it does not repeat those gates.
+checks this and stops otherwise; it repeats only the fast gates.
 
 - [ ] Organic verification check on the test account: provoke a
       Proton captcha (Code 9001) — a VPN or Tor exit usually does —
@@ -486,14 +494,14 @@ checks this and stops otherwise; it does not repeat those gates.
 Only after steps 2–4 succeed:
 
 ```bash
-git tag -a vX.Y.Z -m "vX.Y.Z"
+git tag -s vX.Y.Z -m "vX.Y.Z"
 git push origin vX.Y.Z
 ```
 
-Pushing the tag triggers the `release.yml` CI workflow. It checks that
-the tag names `versionName` and that the tagged commit passed every
-`build` job, pauses for the `release` environment's approval — approve
-it in the Actions run — then re-runs the fast gates (unit tests,
+Pushing the tag triggers the `release.yml` CI workflow. It first waits
+for the `release` environment's approval — approve it in the Actions
+run — then checks that the tag names `versionName` and that the tagged
+commit passed every `build` job, re-runs the fast gates (unit tests,
 detekt, lint, dependency policy), builds a signed APK, computes SHA-256
 checksums, and **publishes** the GitHub Release with the APK and
 checksums attached (F-Droid's `Binaries:` verification downloads that
@@ -533,7 +541,12 @@ in the expected range.
 
 ## F-Droid
 
-F-Droid builds from source using its own signing key. The `fastlane/`
+The app is published on F-Droid (`io.pcontacts.app`, since 2026-08-01).
+F-Droid builds each release from source; because the build reproduces,
+it distributes the APK signed with the project's key, the same file as
+the GitHub release (`Binaries:` + `AllowedAPKSigningKeys:` below). Its
+`checkupdates` bot picks up each new signed tag on its own, so a
+release needs no change in F-Droid's repository. The `fastlane/`
 metadata directory structure is expected by the F-Droid build process.
 
 ### Where the metadata lives
@@ -545,15 +558,15 @@ lives in F-Droid's own metadata repository:
   [fdroiddata](https://gitlab.com/fdroid/fdroiddata)
 - Inclusion request:
   [fdroiddata MR !39186](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/39186),
-  open since 2026-05-27
+  opened 2026-05-27, merged 2026-08-01
 
-Edit it on the fork (`gitlab.com/andreabenetton/fdroiddata`, branch
-`master`) — pushing there updates the MR. A copy previously lived at
+A change to the recipe is a new merge request against fdroiddata, made
+from the fork (`gitlab.com/andreabenetton/fdroiddata`). A copy previously lived at
 `fdroid/io.pcontacts.app.yml`; it was read by nothing, drifted from the
 reviewed version, and was removed. Do not reintroduce one.
 
-Reviewer-imposed constraints already settled on that MR — re-breaking
-any of these fails CI:
+Reviewer-imposed constraints settled on that MR — re-breaking any of
+these fails fdroiddata's CI:
 
 - `commit:` is a full hash, never a tag.
 - `Builds:` holds only the latest version.
@@ -564,9 +577,9 @@ any of these fails CI:
   Proton dependency.
 
 The `fdroid rewritemeta` CI job enforces byte-level formatting (~80
-column wrapping, field order). It has been the single cause of most
-stalls on this MR — a red `rewritemeta` reads to the maintainer as
-"waiting on submitter" and the MR can sit for weeks.
+column wrapping, field order). It was the single cause of most
+stalls on that MR — a red `rewritemeta` reads to the maintainer as
+"waiting on submitter" and an MR can sit for weeks.
 
 Never point a build entry at a version before 1.3.4: earlier releases
 strip `ezvcard.parameter` / `ezvcard.util` under R8, so contact parsing

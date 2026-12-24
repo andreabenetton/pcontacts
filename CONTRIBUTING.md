@@ -35,14 +35,18 @@ For security vulnerabilities, see [SECURITY.md](SECURITY.md).
    // SPDX-License-Identifier: GPL-3.0-only
    // SPDX-FileCopyrightText: 2026 pcontacts contributors
    ```
-5. Run `./gradlew assembleDebug test detekt` and fix any failures.
+5. Run `./gradlew assembleDebug test detekt :app:lintDebug checkForbiddenDependencies checkNoServerExport :app:checkLicense`
+   and fix any failures.
 6. Open a pull request against `master`.
 
 ## Code style
 
 - Kotlin, formatted per `kotlin.code.style=official`.
-- No `android.util.Log` or `println` in `:core:*` or `:feature:*`
-  modules. Use the `Logger` interface from `:core:logging`.
+- No `android.util.Log`, `println`, `System.out`/`System.err` or
+  `printStackTrace` in any module outside the logging packages. Use the
+  `Logger` interface from `:core:logging`.
+- No `SharedPreferences` file opened outside `:core:storage`. Both rules
+  are lint errors (`:app:lintDebug` checks every module).
 - No decrypted contact data in log messages, exception text, or
   persisted state.
 

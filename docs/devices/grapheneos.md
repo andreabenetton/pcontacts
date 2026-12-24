@@ -39,7 +39,7 @@ Up to 2.2.1 pcontacts declared none. Observed with 2.2.0 on 2026-10-07:
 "Create new contact" offered only the Google account (the "Saving to"
 row opened no chooser), although the phone held 914 Proton contacts.
 
-**Fix (cross-device, unreleased):** the `EditSchema` described in
+**Fix (cross-device, shipped in 2.3.0):** the `EditSchema` described in
 [samsung.md — Issue 3](samsung.md#issue-3--proton-missing-from-save-contact-to).
 Checked on this phone the same day with the fixed build, without saving
 anything: "Create new contact" preselected the Proton account, and
