@@ -52,6 +52,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Redirects are not followed.** A redirect from Proton's servers to a
   numeric address would have been followed without the check that keeps
   requests on `proton.me`. Any redirect now fails the request.
+- **Signing out leaves no session tokens behind.** A sync that renewed
+  its session at the moment of signing out could store the new tokens
+  after the wipe. Renewed tokens are now stored only while their session
+  is still the one signed in.
 
 ### Fixed
 

@@ -21,7 +21,6 @@ import io.pcontacts.core.crypto.openpgp.BouncyCastleOpenPgpService
 import io.pcontacts.core.logging.Logger
 import io.pcontacts.core.logging.NoOpSink
 import io.pcontacts.core.logging.RedactingLogger
-import io.pcontacts.core.proton.api.InMemorySession
 import io.pcontacts.core.proton.api.ProtonApiConfig
 import io.pcontacts.core.proton.api.contacts.ContactsMetadataPager
 import io.pcontacts.core.proton.api.retrofit.ProtonApiFactory
@@ -41,6 +40,8 @@ import io.pcontacts.core.storage.db.dao.OutboxDao
 import io.pcontacts.core.storage.db.entity.OutboxEntity
 import io.pcontacts.core.storage.db.entity.ProtonAdjustmentEntity
 import io.pcontacts.core.sync.auth.SecretStoreHumanVerificationSource
+import io.pcontacts.core.sync.auth.storedRefreshConfig
+import io.pcontacts.core.sync.auth.storedSession
 import io.pcontacts.core.sync.contacts.decrypt.ContactDecryptBootstrap
 import io.pcontacts.core.sync.contacts.decrypt.DecryptUnavailableException
 import io.pcontacts.core.sync.contacts.decrypt.OpenPgpCardCryptoOp
@@ -194,18 +195,8 @@ object SyncBootstrap {
     ): ContactDetailSyncEngine {
         val appContext = context.applicationContext
         val secretStore = EncryptedSecretStore.create(appContext)
-        val session = InMemorySession().apply {
-            val uid = secretStore.uid()
-            val token = secretStore.accessToken()
-            if (uid != null && token != null) update(uid = uid, accessToken = token)
-        }
-        // 401 → /auth/refresh → retry wiring. Single-flight inside
-        // TokenRefresher; rotated tokens persist back into SecretStore.
-        val refreshConfig = ProtonApiFactory.RefreshConfig(
-            mutableSession = session,
-            getRefreshToken = { secretStore.refreshToken() },
-            onTokensRefreshed = { accessToken, refreshToken -> secretStore.setTokens(accessToken, refreshToken) }
-        )
+        val session = storedSession(secretStore)
+        val refreshConfig = storedRefreshConfig(secretStore, session)
         val apis = ProtonApiFactory(
             config = ProtonApiConfig(),
             session = session,
@@ -270,16 +261,8 @@ object SyncBootstrap {
         // The unlock below takes seconds; the card names it instead of a bare spinner.
         progressSink(appContext)(SyncPhase.CONNECTING, 0, 0)
         val secretStore = EncryptedSecretStore.create(appContext)
-        val session = InMemorySession().apply {
-            val uid = secretStore.uid()
-            val token = secretStore.accessToken()
-            if (uid != null && token != null) update(uid = uid, accessToken = token)
-        }
-        val refreshConfig = ProtonApiFactory.RefreshConfig(
-            mutableSession = session,
-            getRefreshToken = { secretStore.refreshToken() },
-            onTokensRefreshed = { accessToken, refreshToken -> secretStore.setTokens(accessToken, refreshToken) }
-        )
+        val session = storedSession(secretStore)
+        val refreshConfig = storedRefreshConfig(secretStore, session)
         val apis = ProtonApiFactory(
             config = ProtonApiConfig(),
             session = session,

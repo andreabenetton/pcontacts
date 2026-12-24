@@ -21,6 +21,8 @@ import io.pcontacts.core.storage.db.DatabaseFactory
 import io.pcontacts.core.sync.auth.LogoutOrchestrator
 import io.pcontacts.core.sync.auth.SecretStoreHumanVerificationSource
 import io.pcontacts.core.sync.auth.SrpLoginOrchestrator
+import io.pcontacts.core.sync.auth.storedRefreshConfig
+import io.pcontacts.core.sync.auth.storedSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -89,12 +91,7 @@ object AuthBootstrap {
     ): LogoutOrchestrator {
         val appContext = context.applicationContext
         val secretStore = EncryptedSecretStore.create(appContext)
-        val session = storedSession(secretStore)
-        val refreshConfig = ProtonApiFactory.RefreshConfig(
-            mutableSession = session,
-            getRefreshToken = { secretStore.refreshToken() },
-            onTokensRefreshed = { accessToken, refreshToken -> secretStore.setTokens(accessToken, refreshToken) }
-        )
+        val refreshConfig = storedRefreshConfig(secretStore, storedSession(secretStore))
         val applier = BatchApplier(provider)
         return logoutOrchestrator(
             appContext,
@@ -141,13 +138,6 @@ object AuthBootstrap {
         val keyPassword = secretStore.keyPassword() ?: return false
         keyPassword.fill(0)
         return secretStore.uid() != null
-    }
-
-    /** A session carrying the persisted tokens, so the /auth DELETE has x-pm-uid + Authorization. */
-    private fun storedSession(secretStore: SecretStore) = InMemorySession().apply {
-        val uid = secretStore.uid()
-        val token = secretStore.accessToken()
-        if (uid != null && token != null) update(uid = uid, accessToken = token)
     }
 
     private fun logoutOrchestrator(
