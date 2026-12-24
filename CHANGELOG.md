@@ -200,6 +200,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the tag-triggered release workflow kept the job's write-capable
   token in `.git/config` for the whole Gradle build, readable by every
   build script and dependency. It is not persisted any more.
+- **The `androidx.sqlite` blanket suppression is gone.** It matched the
+  whole group and was labelled a false positive, a leftover of the NVD
+  scan's CPE matching; with osv.dev it would have shown any future,
+  genuine advisory for those artifacts as green. No advisory is listed
+  for them today, so the audit snapshot is unchanged.
 
 ## [2.7.0] - 2026-12-24
 

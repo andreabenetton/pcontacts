@@ -241,11 +241,15 @@ The `vulnerability-scan` job of `.github/workflows/build.yml` runs
     (the WorkManager inspector jar is the example). A later bump then
     re-opens the advisory by design, so it gets assessed again.
   - Open the notes with `False positive:` only when the advisory concerns
-    a different product than the artifact (the SQLite case, inherited
-    from the CPE matching of the NVD scan). The notes are shown in the
-    app: a false positive leaves the artifact green; any other
-    suppression is a real advisory assessed as not applicable and shows
-    the artifact as amber with these notes.
+    a different product than the artifact, and list the advisory by id:
+    never match a whole group or artifact with that label. osv.dev reports
+    advisories filed against the Maven artifact itself, so a blanket match
+    would show a future, genuine advisory as green. (The `androidx.sqlite`
+    entry inherited from the CPE matching of the NVD scan did that and was
+    removed on 2026-12-24.) The notes are shown in the app: a false
+    positive leaves the artifact green; any other suppression is a real
+    advisory assessed as not applicable and shows the artifact as amber
+    with these notes.
   - A suppression is never a way to silence a real, reachable
     vulnerability; the fix is a bump.
 - **Running it locally.** The same command as CI; it takes seconds:
