@@ -27,21 +27,19 @@ class RawContactReader(private val provider: ContentProviderClient) {
      * and duplicate rows sharing a SOURCE_ID.
      */
     fun readExistingState(account: Account): ExistingRawContacts {
-        val cursor: Cursor? = provider.query(
+        val cursor = provider.queryOrThrow(
             RawContacts.CONTENT_URI,
             arrayOf(RawContacts._ID, RawContacts.SOURCE_ID, RawContacts.DELETED),
             "${RawContacts.ACCOUNT_TYPE} = ? AND ${RawContacts.ACCOUNT_NAME} = ?",
-            arrayOf(account.type, account.name),
-            null
+            arrayOf(account.type, account.name)
         )
-        val state = cursor?.use(RawContactReader::parse) ?: ExistingRawContacts(emptyMap())
-        return state.copy(hasRecycleBin = hasRecycleBin())
+        return cursor.use(RawContactReader::parse).copy(hasRecycleBin = hasRecycleBin())
     }
 
     /** Asks for no row at all: only the column names are read, never a trashed contact. */
     private fun hasRecycleBin(): Boolean =
-        provider.query(RawContacts.CONTENT_URI, null, "${RawContacts._ID} = -1", null, null)
-            ?.use(RawContactReader::hasRecycleBinColumn) ?: false
+        provider.queryOrThrow(RawContacts.CONTENT_URI, null, "${RawContacts._ID} = -1", null)
+            .use(RawContactReader::hasRecycleBinColumn)
 
     /** Flat SOURCE_ID → canonical RawContacts._ID view of [readExistingState]. */
     fun readExisting(account: Account): Map<String, Long> =

@@ -45,11 +45,10 @@ class LinkedContactCreator(private val provider: ContentProviderClient) {
     }
 
     private fun anyRawContactOf(contactId: Long): Long? =
-        provider.query(
+        provider.queryOrThrow(
             RawContacts.CONTENT_URI,
             arrayOf(RawContacts._ID),
             "${RawContacts.CONTACT_ID} = ? AND ${RawContacts.DELETED} = 0",
-            arrayOf(contactId.toString()),
-            null
-        )?.use { if (it.moveToFirst()) it.getLong(0) else null }
+            arrayOf(contactId.toString())
+        ).use { if (it.moveToFirst()) it.getLong(0) else null }
 }

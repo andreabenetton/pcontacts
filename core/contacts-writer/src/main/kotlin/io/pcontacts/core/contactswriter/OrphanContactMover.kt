@@ -42,13 +42,12 @@ class OrphanContactMover(private val provider: ContentProviderClient) {
 
     /** The standard details of [rawContactId] that would not survive the move. */
     fun uncarried(rawContactId: Long): List<UncarriedKind> {
-        val cursor = provider.query(
+        val cursor = provider.queryOrThrow(
             Data.CONTENT_URI,
             arrayOf(Data.MIMETYPE, Data.DATA2),
             "${Data.RAW_CONTACT_ID} = ?",
-            arrayOf(rawContactId.toString()),
-            null
-        ) ?: return emptyList()
+            arrayOf(rawContactId.toString())
+        )
         val rows = cursor.use { c ->
             buildList { while (c.moveToNext()) add(c.getString(0) to (if (c.isNull(1)) null else c.getInt(1))) }
         }

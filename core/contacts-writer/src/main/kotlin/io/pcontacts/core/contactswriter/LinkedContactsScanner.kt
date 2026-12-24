@@ -61,13 +61,12 @@ class LinkedContactsScanner(private val provider: ContentProviderClient) {
     /** The orphan rows whose move would lose a detail Proton does not keep (ADR-0026). */
     private fun lossyOrphans(rawContactIds: List<Long>): Set<Long> {
         if (rawContactIds.isEmpty()) return emptySet()
-        val cursor = provider.query(
+        val cursor = provider.queryOrThrow(
             Data.CONTENT_URI,
             arrayOf(Data.RAW_CONTACT_ID, Data.MIMETYPE, Data.DATA2),
             "${Data.RAW_CONTACT_ID} IN (${rawContactIds.joinToString(",")})",
-            null,
             null
-        ) ?: return emptySet()
+        )
         val rows = cursor.use { c ->
             buildList {
                 while (c.moveToNext()) add(c.getLong(0) to (c.getString(1) to if (c.isNull(2)) null else c.getInt(2)))
@@ -88,13 +87,12 @@ class LinkedContactsScanner(private val provider: ContentProviderClient) {
     )
 
     private fun queryMembers(): List<Member> {
-        val cursor = provider.query(
+        val cursor = provider.queryOrThrow(
             RawContacts.CONTENT_URI,
             MEMBER_PROJECTION,
             "${RawContacts.DELETED} = 0",
-            null,
             null
-        ) ?: return emptyList()
+        )
         return cursor.use {
             val out = mutableListOf<Member>()
             while (it.moveToNext()) {
@@ -113,13 +111,12 @@ class LinkedContactsScanner(private val provider: ContentProviderClient) {
 
     private fun queryRows(): Map<Long, ContactRow> {
         val placeholders = ALLOWED_MIMETYPES.joinToString(",") { "?" }
-        val cursor = provider.query(
+        val cursor = provider.queryOrThrow(
             Data.CONTENT_URI,
             arrayOf(Data.RAW_CONTACT_ID) + RawContactDataReader.PROJECTION,
             "${Data.MIMETYPE} IN ($placeholders)",
-            ALLOWED_MIMETYPES.toTypedArray(),
-            null
-        ) ?: return emptyMap()
+            ALLOWED_MIMETYPES.toTypedArray()
+        )
         return cursor.use(RawContactDataReader::parseByRawContact)
     }
 

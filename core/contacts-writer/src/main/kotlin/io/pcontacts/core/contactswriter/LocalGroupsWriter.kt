@@ -96,7 +96,7 @@ class LocalGroupsWriter(private val provider: ContentProviderClient) {
     fun deletedLabelIds(account: Account): Set<String> {
         val labelIds = HashSet<String>()
         val args = arrayOf(account.type, account.name)
-        provider.query(Groups.CONTENT_URI, arrayOf(Groups.SOURCE_ID), DELETED_OF_ACCOUNT, args, null)?.use { cursor ->
+        provider.queryOrThrow(Groups.CONTENT_URI, arrayOf(Groups.SOURCE_ID), DELETED_OF_ACCOUNT, args).use { cursor ->
             while (cursor.moveToNext()) cursor.getString(0)?.let(labelIds::add)
         }
         return labelIds
@@ -122,14 +122,13 @@ class LocalGroupsWriter(private val provider: ContentProviderClient) {
     }
 
     private fun readExistingMap(account: Account): Map<String, Long> {
-        val cursor: Cursor? = provider.query(
+        val cursor = provider.queryOrThrow(
             Groups.CONTENT_URI,
             arrayOf(Groups._ID, Groups.SOURCE_ID),
             LIVE_OF_ACCOUNT,
-            arrayOf(account.type, account.name),
-            null
+            arrayOf(account.type, account.name)
         )
-        return cursor?.use(::parseExisting) ?: emptyMap()
+        return cursor.use(::parseExisting)
     }
 
     /** `Groups._ID → TITLE` of the account's live groups. */
@@ -137,7 +136,7 @@ class LocalGroupsWriter(private val provider: ContentProviderClient) {
         val projection = arrayOf(Groups._ID, Groups.TITLE)
         val args = arrayOf(account.type, account.name)
         val titles = HashMap<Long, String?>()
-        provider.query(Groups.CONTENT_URI, projection, LIVE_OF_ACCOUNT, args, null)?.use { cursor ->
+        provider.queryOrThrow(Groups.CONTENT_URI, projection, LIVE_OF_ACCOUNT, args).use { cursor ->
             while (cursor.moveToNext()) titles[cursor.getLong(0)] = cursor.getString(1)
         }
         return titles

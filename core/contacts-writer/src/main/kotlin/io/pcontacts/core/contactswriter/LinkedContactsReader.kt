@@ -69,13 +69,12 @@ class LinkedContactsReader(private val provider: ContentProviderClient) {
     )
 
     private fun queryMembers(contactId: Long): List<Member> {
-        val cursor = provider.query(
+        val cursor = provider.queryOrThrow(
             RawContacts.CONTENT_URI,
             PROJECTION,
             "${RawContacts.CONTACT_ID} = ? AND ${RawContacts.DELETED} = 0",
-            arrayOf(contactId.toString()),
-            null
-        ) ?: return emptyList()
+            arrayOf(contactId.toString())
+        )
         return cursor.use {
             val out = mutableListOf<Member>()
             while (it.moveToNext()) {

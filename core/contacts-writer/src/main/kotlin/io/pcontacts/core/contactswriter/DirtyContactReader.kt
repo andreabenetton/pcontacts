@@ -20,15 +20,14 @@ import android.provider.ContactsContract.RawContacts
 class DirtyContactReader(private val provider: ContentProviderClient) {
 
     fun readDirty(account: Account): List<DirtyContact> {
-        val cursor: Cursor? = provider.query(
+        val cursor = provider.queryOrThrow(
             RawContacts.CONTENT_URI,
             PROJECTION,
             "${RawContacts.ACCOUNT_TYPE} = ? AND ${RawContacts.ACCOUNT_NAME} = ? " +
                 "AND (${RawContacts.DIRTY} = 1 OR ${RawContacts.DELETED} = 1)",
-            arrayOf(account.type, account.name),
-            null
+            arrayOf(account.type, account.name)
         )
-        return cursor?.use(DirtyContactReader::parse) ?: emptyList()
+        return cursor.use(DirtyContactReader::parse)
     }
 
     companion object {

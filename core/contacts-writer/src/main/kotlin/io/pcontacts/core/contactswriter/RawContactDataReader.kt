@@ -34,25 +34,23 @@ import android.provider.ContactsContract.CommonDataKinds.StructuredName as CCStr
 class RawContactDataReader(private val provider: ContentProviderClient) {
 
     fun read(rawContactId: Long, sourceId: String): ContactRow? {
-        val cursor = provider.query(
+        val cursor = provider.queryOrThrow(
             Data.CONTENT_URI,
             PROJECTION,
             "${Data.RAW_CONTACT_ID} = ?",
-            arrayOf(rawContactId.toString()),
-            null
+            arrayOf(rawContactId.toString())
         )
-        return cursor?.use { parse(it, sourceId) }
+        return cursor.use { parse(it, sourceId) }
     }
 
     /** The local Groups._ID values this RawContact is a member of (its GroupMembership rows). */
     fun readGroupRowIds(rawContactId: Long): List<Long> {
-        val cursor = provider.query(
+        val cursor = provider.queryOrThrow(
             Data.CONTENT_URI,
             arrayOf(GroupMembership.GROUP_ROW_ID),
             "${Data.RAW_CONTACT_ID} = ? AND ${Data.MIMETYPE} = ?",
-            arrayOf(rawContactId.toString(), GroupMembership.CONTENT_ITEM_TYPE),
-            null
-        ) ?: return emptyList()
+            arrayOf(rawContactId.toString(), GroupMembership.CONTENT_ITEM_TYPE)
+        )
         return cursor.use { c ->
             val ids = ArrayList<Long>(c.count)
             while (c.moveToNext()) if (!c.isNull(0)) ids += c.getLong(0)
