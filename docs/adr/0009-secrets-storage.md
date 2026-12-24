@@ -1,6 +1,6 @@
 # ADR-0009: Secrets storage — EncryptedSharedPreferences + Keystore AEAD, no backup
 
-- **Status:** Accepted (amended 2026-09-22 — direct Keystore AES-GCM, durable wipe; see *Amendment*)
+- **Status:** Accepted (amended 2026-09-22 — direct Keystore AES-GCM, durable wipe; 2026-12-24 — the static check exists; see the *Amendment* sections)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 - **Related:** ADR-0002, ADR-0008
@@ -161,3 +161,14 @@ Validation: `SrpLoginOrchestratorTest` (second-password request with and
 without 2FA, derivation from the second password, wrong second password
 retried on the same session, one-password key that does not open, a
 key without a salt refused); `LoginViewModelTest` and `SecondPasswordScreenTest` for the step.
+
+## Amendment (2026-12-24): the static check for SharedPreferences exists
+
+§Decision calls direct `SharedPreferences` access outside `:core:storage` forbidden by a detekt
+rule, and §Validation lists that check as deferred. The review of 2026-12-24 found it was still
+missing. It is now the Android Lint rule `PcontactsSharedPreferences`
+(`tools/lint/.../SharedPreferencesDetector.kt`), severity error: a call to
+`getSharedPreferences`, `getDefaultSharedPreferences` or `Activity.getPreferences` in any package
+but `io.pcontacts.core.storage` fails the build. It is a Lint rule and not a detekt rule because
+detekt runs here without type resolution and could only match imports, which such a call does
+not need. It runs wherever `PcontactsSensitiveLog` runs (ADR-0015, amendment of the same day).

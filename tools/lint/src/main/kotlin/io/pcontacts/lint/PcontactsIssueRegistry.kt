@@ -10,7 +10,8 @@ import com.android.tools.lint.detector.api.Issue
 
 class PcontactsIssueRegistry : IssueRegistry() {
     override val issues: List<Issue> = listOf(
-        SensitiveLogDetector.ISSUE
+        SensitiveLogDetector.ISSUE,
+        SharedPreferencesDetector.ISSUE
     )
 
     override val api: Int = CURRENT_API
