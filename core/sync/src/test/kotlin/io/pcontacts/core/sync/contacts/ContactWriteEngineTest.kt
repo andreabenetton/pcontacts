@@ -2653,6 +2653,73 @@ class ContactWriteEngineTest {
         assertEquals(100L, mapping.androidRawContactId)
     }
 
+    @Test fun a_run_whose_account_was_removed_does_not_record_a_held_delete() = runTest {
+        // Review 2026-12-24 (H3): a run could outlive its account and write after the wipe.
+        val api = WriteFakeApi()
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+        queuedDelete(outbox)
+        val engine = ContactWriteEngine(
+            contactsApi = api,
+            serializer = serializer,
+            outboxDao = outbox,
+            contactMapDao = contactMap,
+            fetchServerContact = { sampleContact("ct-1") },
+            runIsCurrent = { false },
+            clock = { 2_000_000_000L }
+        )
+
+        runCatching { engine.push(testAccount) }
+
+        assertNull("no conflict is written", contactMap.findByProtonId("ct-1")!!.lastError)
+        assertEquals("the queue is left as it was", 1, outbox.entries.size)
+        assertNull(api.lastDeleteRequest)
+    }
+
+    @Test fun a_run_whose_account_was_removed_does_not_record_the_create_it_sent() = runTest {
+        val api = WriteFakeApi().apply {
+            createResponse = CreateContactsResponse(
+                code = 1000,
+                responses = listOf(
+                    CreateContactResponseItem(
+                        index = 0,
+                        response = CreateContactResponseBody(
+                            code = 1000,
+                            contact = ContactDto(id = "srv-99", uid = "uid-99")
+                        )
+                    )
+                )
+            )
+        }
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        val written = mutableListOf<Pair<Long, String>>()
+        outbox.insert(
+            OutboxEntity(
+                protonContactId = "local-42",
+                opType = OutboxEntity.OpType.CREATE,
+                payloadHash = "h",
+                createdAt = 1_000_000L
+            )
+        )
+        val engine = newEngine(
+            api = api,
+            outbox = outbox,
+            contactMap = contactMap,
+            contacts = mapOf("local-42" to sampleContact("local-42")),
+            writtenSourceIds = written,
+            // The account goes while the create is on its way to Proton.
+            runIsCurrent = { api.lastCreateRequest == null }
+        )
+
+        runCatching { engine.push(testAccount) }
+
+        assertNotNull("the create did reach Proton", api.lastCreateRequest)
+        assertNull("no mapping is written for the removed account", contactMap.findByProtonId("srv-99"))
+        assertTrue("and no row is stamped", written.isEmpty())
+    }
+
     @Test fun a_delete_undone_on_the_phone_is_dropped_without_a_request() = runTest {
         val api = WriteFakeApi()
         val outbox = WriteFakeOutboxDao()
@@ -3488,6 +3555,7 @@ class ContactWriteEngineTest {
         writtenSourceIds: MutableList<Pair<Long, String>>? = null,
         clock: () -> Long = { 2_000_000_000L },
         bases: Map<String, DecryptedContact> = emptyMap(),
+        runIsCurrent: () -> Boolean = { true },
         mergeBases: InMemoryMergeBaseStore = InMemoryMergeBaseStore(),
         fetchServerContact: suspend (String) -> DecryptedContact? = { id -> serverContacts[id] },
         hasLiveRow: suspend (Account, String) -> Boolean = { _, _ -> false },
@@ -3528,6 +3596,7 @@ class ContactWriteEngineTest {
             onProgress = onProgress,
             groupLabelIds = { groupLabelIds },
             recordAdjustments = recordAdjustments,
+            runIsCurrent = runIsCurrent,
             clock = clock
         )
     }

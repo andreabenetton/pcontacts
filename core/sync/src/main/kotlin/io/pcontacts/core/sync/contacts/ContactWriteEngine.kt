@@ -124,6 +124,11 @@ class ContactWriteEngine(
      * them leaves none of them behind (ADR-0029). The default runs them as they come, for tests.
      */
     private val inTransaction: suspend (suspend () -> Unit) -> Unit = { it() },
+    /**
+     * False once the account this run started under was removed (ADR-0029, rule 4). Stopping the
+     * run keeps it from starting new work; what it records after that point is refused here.
+     */
+    private val runIsCurrent: () -> Boolean = { true },
     /** ([SyncPhase.SENDING], changes sent, changes to send) — a delete still in its grace period is not one. */
     private val onProgress: (phase: SyncPhase, done: Int, total: Int) -> Unit = { _, _, _ -> },
     private val clock: () -> Long = System::currentTimeMillis,
@@ -620,6 +625,7 @@ class ContactWriteEngine(
     private suspend fun serverEditedConflict(entry: OutboxEntity, server: DecryptedContact): WriteReport {
         logger.warn { "pushDelete: edited on Proton meanwhile; kept as a conflict idTag=${entry.protonContactId.hashCode()}" }
         inTransaction {
+            ensureRunIsCurrent()
             // Proton's state becomes the base: "delete anyway" then passes the check unless it changes again.
             MergeBaseCodec.save(mergeBases, entry.protonContactId, server)
             contactMapDao.markConflict(entry.protonContactId, SERVER_EDITED_CONFLICT)
@@ -632,10 +638,16 @@ class ContactWriteEngine(
     private suspend fun uncheckedDeleteConflict(entry: OutboxEntity): WriteReport {
         logger.warn { "pushDelete: nothing to compare Proton's copy with; held idTag=${entry.protonContactId.hashCode()}" }
         inTransaction {
+            ensureRunIsCurrent()
             contactMapDao.markConflict(entry.protonContactId, UNCHECKED_DELETE_CONFLICT)
             outboxDao.deleteById(entry.id)
         }
         return WriteReport(conflicted = 1)
+    }
+
+    /** A run whose account is gone records nothing more: its records would land after the wipe. */
+    private fun ensureRunIsCurrent() {
+        if (!runIsCurrent()) throw CancellationException("the account this run belongs to was removed")
     }
 
     private suspend fun serverDeletedConflict(entry: OutboxEntity): WriteReport {
@@ -878,6 +890,8 @@ class ContactWriteEngine(
         pushedHash: String,
         account: Account?
     ) {
+        // The one write that runs in a stopped run: not for an account that is no longer there.
+        ensureRunIsCurrent()
         val serverContact = created.contact
         val serverHash = if (created.sentHere) pushedHash else ""
         val localId = attempt.entry.protonContactId

@@ -252,11 +252,15 @@ object SyncBootstrap {
      *
      * Throws [DecryptUnavailableException] for the same three failure
      * modes as [createContactDetailSyncEngine].
+     *
+     * [runIsCurrent] turns false when the account the run started under is
+     * removed; the write engine then records nothing more (ADR-0029).
      */
     suspend fun createBidirectionalEngines(
         context: Context,
         provider: ContentProviderClient,
-        logger: Logger = RedactingLogger(tag = "ContactWrite", sink = NoOpSink)
+        logger: Logger = RedactingLogger(tag = "ContactWrite", sink = NoOpSink),
+        runIsCurrent: () -> Boolean = { true }
     ): Pair<ContactWriteEngine, ContactDetailSyncEngine> {
         val appContext = context.applicationContext
         // The unlock below takes seconds; the card names it instead of a bare spinner.
@@ -335,7 +339,8 @@ object SyncBootstrap {
             serializer,
             mergeBases,
             logger,
-            context
+            context,
+            runIsCurrent
         )
         return writeEngine to readEngine
     }
@@ -350,7 +355,8 @@ object SyncBootstrap {
         serializer: ContactSerializer,
         mergeBases: MergeBaseStore,
         logger: Logger,
-        context: Context
+        context: Context,
+        runIsCurrent: () -> Boolean
     ): ContactWriteEngine {
         val prefs = SharedPreferencesUserPreferences(context.applicationContext)
         val dirtyReader = DirtyContactReader(provider)
@@ -366,6 +372,7 @@ object SyncBootstrap {
             mergeBases = mergeBases,
             bulkDeleteApprovedAt = { prefs.bulkDeleteApprovedAtMillis },
             inTransaction = { block -> db.withTransaction { block() } },
+            runIsCurrent = runIsCurrent,
             readDirtyContacts = { account ->
                 withContext(Dispatchers.IO) { dirtyReader.readDirty(account) }
             },
