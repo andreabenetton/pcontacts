@@ -6,6 +6,7 @@
 <resources>
     <string name="app_name">pcontacts</string>
     <string name="account_label">Proton 联系人</string>
+    <string name="account_already_signed_in">pcontacts 已登录。如需使用其他账号，请先在 pcontacts 中退出登录。</string>
     <string name="launcher_sync_failed_reauth">上次同步失败，请重新登录。</string>
     <string name="launcher_sync_failed_verification">上次同步失败，需要在 Proton 网站上完成验证。</string>
     <string name="launcher_sync_failed_app_version">上次同步失败，请更新 pcontacts。</string>

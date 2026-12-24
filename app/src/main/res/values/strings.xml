@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">pcontacts</string>
     <string name="account_label">PContacts</string>
+    <string name="account_already_signed_in">pcontacts is already signed in. To use another account, sign out in pcontacts first.</string>
     <string name="launcher_sync_failed_reauth">Last sync failed — please sign in again.</string>
     <string name="launcher_sync_failed_verification">Last sync failed — verification needed on the Proton website.</string>
     <string name="launcher_sync_failed_app_version">Last sync failed — please update pcontacts.</string>

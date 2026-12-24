@@ -6,6 +6,7 @@
 <resources>
     <string name="app_name">pcontacts</string>
     <string name="account_label">Contactos de Proton</string>
+    <string name="account_already_signed_in">pcontacts ya tiene una sesión iniciada. Para usar otra cuenta, cierra primero la sesión en pcontacts.</string>
     <string name="launcher_sync_failed_reauth">La sincronización falló — inicia sesión de nuevo.</string>
     <string name="launcher_sync_failed_verification">La sincronización falló — se requiere verificación en el sitio web de Proton.</string>
     <string name="launcher_sync_failed_app_version">La sincronización falló — actualiza pcontacts.</string>

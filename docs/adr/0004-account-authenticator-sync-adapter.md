@@ -1,6 +1,6 @@
 # ADR-0004: System integration — AccountAuthenticator + SyncAdapter, with WorkManager fallback
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-24)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 
@@ -59,3 +59,29 @@ All three surfaces are shipped:
 - `PeriodicSyncWorker` + `SyncScheduler` in `app/src/main/kotlin/io/pcontacts/app/sync/`. Schedules a 12-hour periodic job (NetworkType.CONNECTED + battery-not-low + KEEP policy). `PcontactsApplication.onCreate` enqueues it idempotently.
 - In-app `SettingsActivity` (Compose surface from `:feature:settings`) wires the user-facing "Sync now" (`ContentResolver.requestSync` expedited + manual) and "Sign out" (`LogoutHelper` → `LogoutOrchestrator`) actions.
 - `LogoutHelper` runs the full server-revoke + ContactsContract wipe + Room wipe + SecretStore wipe + AccountManager removal chain.
+
+## Amendment (2026-12-24): one account at a time is enforced
+
+Found in the review of 2026-12-24. The app is single-account (ADR-0006, ADR-0018): the secret
+store holds one session and the database one account's mappings. Nothing enforced it. "Add
+account" in Android's account settings opened the sign-in form over a signed-in app, and then:
+
+- leaving the form (Back) ran the form's abort, which wiped the stored session of the account
+  that was signed in: its next sync asked for a new sign-in;
+- finishing the form as another user registered a second Android account over the first one's
+  session, key password and mappings.
+
+Decision:
+
+- `ProtonAccountAuthenticator.addAccount` answers `ERROR_CODE_UNSUPPORTED_OPERATION` while an
+  account of our type exists and opens nothing. Android shows nothing for that answer, so the
+  reason is said in a toast.
+- `LoginActivity` closes at once when an account exists, before its view model is created, so no
+  sign-in begins and none is aborted. This also covers the re-auth intent of `getAuthToken`
+  (ADR-0016), which nothing in the app calls.
+- To use another account, or to sign in again after a session expired, the user signs out in the
+  app first. That is what the app's own screens already required; signing in again from Android's
+  "Add account" over an expired session is no longer possible.
+
+Validation: `ProtonAccountAuthenticatorTest` (Robolectric). Not validated on a device.
+

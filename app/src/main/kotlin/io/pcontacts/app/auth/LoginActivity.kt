@@ -97,6 +97,14 @@ class LoginActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         response = extractAuthenticatorResponse()
+        if (AccountManager.get(this).getAccountsByType(PROTON_ACCOUNT_TYPE).isNotEmpty()) {
+            // One account at a time (ADR-0004, 2026-12-24). The view model is not created, so
+            // nothing aborts a sign-in that never began and the live session stays as it is.
+            response?.onError(AccountManager.ERROR_CODE_UNSUPPORTED_OPERATION, "already signed in")
+            response = null
+            finish()
+            return
+        }
         val audit = signedOutAudit()
         val storageUpgradeNotice = SharedPreferencesUserPreferences(this).secretsStorageUpgraded
         val contactsAccess = ContactsPermissionState.check(this, false) == ContactsPermissionStatus.GRANTED

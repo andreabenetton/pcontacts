@@ -6,6 +6,7 @@
 <resources>
     <string name="app_name">pcontacts</string>
     <string name="account_label">Contacts Proton</string>
+    <string name="account_already_signed_in">pcontacts est déjà connecté. Pour utiliser un autre compte, déconnectez-vous d\'abord dans pcontacts.</string>
     <string name="launcher_sync_failed_reauth">Échec de la synchronisation — veuillez vous reconnecter.</string>
     <string name="launcher_sync_failed_verification">Échec de la synchronisation — vérification requise sur le site web de Proton.</string>
     <string name="launcher_sync_failed_app_version">Échec de la synchronisation — veuillez mettre à jour pcontacts.</string>

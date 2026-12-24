@@ -6,6 +6,7 @@
 <resources>
     <string name="app_name">pcontacts</string>
     <string name="account_label">Контакты Proton</string>
+    <string name="account_already_signed_in">В pcontacts уже выполнен вход. Чтобы использовать другой аккаунт, сначала выйдите в pcontacts.</string>
     <string name="launcher_sync_failed_reauth">Синхронизация не удалась — войдите снова.</string>
     <string name="launcher_sync_failed_verification">Синхронизация не удалась — требуется проверка на сайте Proton.</string>
     <string name="launcher_sync_failed_app_version">Синхронизация не удалась — обновите pcontacts.</string>

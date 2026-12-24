@@ -44,6 +44,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sync failed, and so did every sync after it. The step is now done in
   parts. The lists of unverified and unsigned contacts had the same
   limit and came up empty beyond it; they are read in parts too.
+- **"Add account" in Android's settings no longer signs you out.** With
+  pcontacts signed in, adding a second Proton Contacts account there
+  opened the sign-in form; going back from it wiped the session of the
+  account in use, and finishing it as someone else mixed the two accounts'
+  data. pcontacts handles one account: the form no longer opens while one
+  is signed in, and a short message says to sign out first.
 - **Deleting a contact group on the phone no longer removes its members
   from the group on Proton.** The phone's Contacts app deletes a group
   together with its memberships, and each member edited afterwards was

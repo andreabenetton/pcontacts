@@ -10,6 +10,10 @@ import android.accounts.AccountManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
+import io.pcontacts.app.R
 import io.pcontacts.app.auth.LoginActivity
 
 /**
@@ -45,6 +49,8 @@ class ProtonAccountAuthenticator(
         requiredFeatures: Array<out String>?,
         options: Bundle?
     ): Bundle {
+        val signedIn = AccountManager.get(context).getAccountsByType(PROTON_ACCOUNT_TYPE).isNotEmpty()
+        if (signedIn) return refuseSecondAccount()
         val intent = Intent(context, LoginActivity::class.java).apply {
             putExtra(AccountManager.KEY_ACCOUNT_AUTHENTICATOR_RESPONSE, response)
             putExtra(EXTRA_ACCOUNT_TYPE, accountType)
@@ -52,6 +58,22 @@ class ProtonAccountAuthenticator(
         }
         return Bundle().apply {
             putParcelable(AccountManager.KEY_INTENT, intent)
+        }
+    }
+
+    /**
+     * One account at a time (ADR-0004, 2026-12-24): the secret store and the database hold one
+     * session and one account's mappings. "Add account" in Android's settings used to open the
+     * sign-in form over a signed-in app; leaving the form wiped the live session, and finishing
+     * it put a second account over the first one's data. The system shows nothing for an error
+     * answer here, so the reason is said in a toast.
+     */
+    private fun refuseSecondAccount(): Bundle {
+        val message = context.getString(R.string.account_already_signed_in)
+        Handler(Looper.getMainLooper()).post { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
+        return Bundle().apply {
+            putInt(AccountManager.KEY_ERROR_CODE, AccountManager.ERROR_CODE_UNSUPPORTED_OPERATION)
+            putString(AccountManager.KEY_ERROR_MESSAGE, message)
         }
     }
 
