@@ -72,7 +72,11 @@ in the protected `release` GitHub Environment (see below) and:
 2. Validates the Gradle wrapper checksum, then re-runs the same gates
    as `build.yml` — every module's unit tests, detekt, lint, the
    forbidden-dependency and license checks — before any secret is
-   read. A tag is not trusted to come from a green commit.
+   read. A tag is not trusted to come from a green commit. Both Gradle
+   runs of this workflow retry a dependency download that Maven Central
+   throttles (HTTP 429) for up to 8.5 minutes instead of failing after
+   3 seconds; a tag run cannot save a Gradle cache of its own, so it
+   always downloads some.
 3. Decodes the release keystore from `RELEASE_KEYSTORE_BASE64` to a
    temporary file.
 4. Exports `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`,

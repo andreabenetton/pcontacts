@@ -29,6 +29,19 @@ jobs:
     # The `release` environment holds the signing secrets and requires the
     # owner's approval before this job may read them (docs/BUILD.md).
     environment: release
+    env:
+      # Maven Central now and then answers GitHub's runners with HTTP 429. A
+      # tag run only reads the Gradle cache, and what it gets is the cache of
+      # whichever build.yml job saved last, so it always downloads some
+      # dependencies. Gradle gives a throttled download 3 tries within 3
+      # seconds and then fails the build, which costs a re-run and a second
+      # approval. These two settings make it 10 tries with doubling waits, up
+      # to 8.5 minutes for one download. The names are Gradle-internal, read
+      # from ErrorHandlingModuleComponentRepository in Gradle 9.9.4; if a
+      # later Gradle drops them the old behaviour returns, nothing breaks.
+      GRADLE_DOWNLOAD_RETRY: >-
+        -Dorg.gradle.internal.repository.max.tentatives=10
+        -Dorg.gradle.internal.repository.initial.backoff=1000
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,7 +90,7 @@ jobs:
         # Repeated here because they are cheap and the keystore is about to be
         # decoded: unit tests, detekt, lint and the dependency-policy gates.
         run: |
-          ./gradlew --no-daemon --stacktrace \
+          ./gradlew --no-daemon --stacktrace $GRADLE_DOWNLOAD_RETRY \
             :app:testDebugUnitTest \
             :core:crypto:test \
             :core:proton-api:test \
@@ -107,7 +120,7 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
+        run: ./gradlew --no-daemon --stacktrace $GRADLE_DOWNLOAD_RETRY :app:assembleRelease
 
       - name: Compute checksums
         run: |
