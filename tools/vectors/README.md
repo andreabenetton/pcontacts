@@ -49,12 +49,15 @@ the same vectors developers run against.
 
 ## Current coverage
 
-The committed script captures bcrypt-SHA-512 vectors (3 inputs:
-ASCII short, ASCII long, UTF-8 unicode) over a 16-byte salt. SRP
-and OpenPGP captures are stubbed — the `@protontech/crypto`
-surface for those two areas needs a version-specific adapter
-that lands when the maintainer runs the script against a known
-version + adds the right export lookups.
+The committed script captures three sets, all in
+`core/crypto/src/test/resources/proton-crypto-vectors.json` (last
+captured 2026-12-23):
+
+- `computeKeyPassword`: 4 vectors (bcrypt-SHA-512 over a 16-byte salt).
+- `srpHashPassword`: 4 vectors (the SRP password hash, with a test
+  modulus).
+- `openPgp`: 12 vectors (key unlock, decrypt, verify, encryption-key
+  selection, a v6 post-quantum key).
 
 ## Why this script isn't in CI
 
