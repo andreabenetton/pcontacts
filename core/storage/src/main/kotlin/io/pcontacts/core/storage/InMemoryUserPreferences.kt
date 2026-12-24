@@ -15,6 +15,7 @@ class InMemoryUserPreferences : UserPreferences {
     override var lastSyncRunAtMillis: Long = 0L
     override var syncRequestedAtMillis: Long = 0L
     override var lastSyncErrorCode: String? = null
+    override var verificationNonce: String? = null
     override var lastSyncFailedContacts: Int = 0
     override var syncProgressPhase: String? = null
     override var syncProgressDone: Int = 0
@@ -35,6 +36,7 @@ class InMemoryUserPreferences : UserPreferences {
         lastSyncRunAtMillis = 0L
         syncRequestedAtMillis = 0L
         lastSyncErrorCode = null
+        verificationNonce = null
         lastSyncFailedContacts = 0
         syncProgressPhase = null
         syncProgressDone = 0

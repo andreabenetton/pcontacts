@@ -49,6 +49,16 @@ class SharedPreferencesUserPreferencesTest {
     }
 
     @Test
+    fun verificationNonce_defaults_null_round_trips_and_goes_with_the_sync_state() {
+        assertNull(prefs().verificationNonce)
+        prefs().verificationNonce = "n-1"
+        assertEquals("n-1", prefs().verificationNonce)
+
+        prefs().clearSyncState()
+        assertNull(prefs().verificationNonce)
+    }
+
+    @Test
     fun lastSyncFailedContacts_defaults_zero_and_round_trips() {
         assertEquals(0, prefs().lastSyncFailedContacts)
         prefs().lastSyncFailedContacts = 3

@@ -56,6 +56,14 @@ interface UserPreferences {
     var lastSyncErrorCode: String?
 
     /**
+     * The random value the outstanding verification notification carries back to the app, or
+     * `null` when there is none. The app's main screen can be started by any app, so the
+     * notification's extras alone do not show who sent them (review 2026-12-24); this does.
+     * It protects no data and is not a credential.
+     */
+    var verificationNonce: String?
+
+    /**
      * Number of contacts skipped by the most recent sync because they
      * failed to fetch/decrypt/parse. `0` when the last sync had no such
      * failures. Lets the launcher report partial-success ("N contacts

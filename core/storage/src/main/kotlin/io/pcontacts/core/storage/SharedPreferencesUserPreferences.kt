@@ -50,6 +50,14 @@ class SharedPreferencesUserPreferences(context: Context) : UserPreferences {
             }.apply()
         }
 
+    override var verificationNonce: String?
+        get() = prefs.getString(KEY_VERIFICATION_NONCE, null)
+        set(value) {
+            prefs.edit().apply {
+                if (value == null) remove(KEY_VERIFICATION_NONCE) else putString(KEY_VERIFICATION_NONCE, value)
+            }.apply()
+        }
+
     override var lastSyncFailedContacts: Int
         get() = prefs.getInt(KEY_LAST_SYNC_FAILED_CONTACTS, 0)
         set(value) { prefs.edit().putInt(KEY_LAST_SYNC_FAILED_CONTACTS, value).apply() }
@@ -120,6 +128,7 @@ class SharedPreferencesUserPreferences(context: Context) : UserPreferences {
             .remove(KEY_LAST_SYNC_RUN_AT)
             .remove(KEY_SYNC_REQUESTED_AT)
             .remove(KEY_LAST_SYNC_ERROR_CODE)
+            .remove(KEY_VERIFICATION_NONCE)
             .remove(KEY_LAST_SYNC_FAILED_CONTACTS)
             .remove(KEY_SYNC_PROGRESS_PHASE)
             .remove(KEY_SYNC_PROGRESS_DONE)
@@ -138,6 +147,7 @@ class SharedPreferencesUserPreferences(context: Context) : UserPreferences {
         const val KEY_LAST_SYNC_RUN_AT = "last_sync_run_at"
         const val KEY_SYNC_REQUESTED_AT = "sync_requested_at"
         const val KEY_LAST_SYNC_ERROR_CODE = "last_sync_error_code"
+        const val KEY_VERIFICATION_NONCE = "verification_nonce"
         const val KEY_LAST_SYNC_FAILED_CONTACTS = "last_sync_failed_contacts"
         const val KEY_SYNC_PROGRESS_PHASE = "sync_progress_phase"
         const val KEY_SYNC_PROGRESS_DONE = "sync_progress_done"
