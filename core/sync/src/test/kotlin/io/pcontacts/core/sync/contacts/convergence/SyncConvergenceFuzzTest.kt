@@ -125,6 +125,34 @@ class SyncConvergenceFuzzTest {
         assertEquals(edited, world.serverRow(world.server.contacts.values.single()))
     }
 
+    // ---- scripted: the window the 2026-12-24 fix closed (ADR-0029, rule 2) ----
+
+    @Test fun a_process_killed_while_a_delete_is_held_back_does_not_delete_protons_edit() = runTest {
+        // Proton's newer copy was saved as the base, then the question recorded and the queued
+        // delete removed, in three writes. Killed after any of them, the next run found the delete
+        // still queued and Proton's copy equal to the base, and sent it.
+        for (label in listOf("map base srv-1", "map conflict srv-1")) {
+            for (before in listOf(true, false)) {
+                val world = SyncWorld(seed = 12)
+                val raw = world.provider.userCreate(world.newRow())
+                world.runOnce(this, withFaults = false)
+                world.provider.userDelete(raw)
+                world.runOnce(this, withFaults = false)
+                world.webEdit("srv-1")
+                world.now += 2 * SyncWorld.HOUR_MS
+                world.faults.rate = 0.0
+                world.faults.forced = once(label, before, fault = "KILL")
+
+                world.runOnce(this, withFaults = true)
+                world.runOnce(this, withFaults = false)
+
+                val window = "$label ${if (before) "before" else "after"}"
+                assertTrue("Proton's edit survives a kill at: $window", "srv-1" in world.server.contacts)
+                assertTrue("the user is asked after a kill at: $window", "srv-1" in world.conflictIds())
+            }
+        }
+    }
+
     @Test fun the_same_number_given_another_type_on_each_side_asks_the_user() = runTest {
         val world = SyncWorld(seed = 9)
         val row = world.newRow().copy(phones = listOf(PhoneEntry("+15550100", PhoneType.HOME)))

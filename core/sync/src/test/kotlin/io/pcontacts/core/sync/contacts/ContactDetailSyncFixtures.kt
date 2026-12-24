@@ -214,6 +214,12 @@ internal class DetailFakeApi(
 internal class DetailFakeContactMapDao : ContactMapDao {
     private val rows = HashMap<String, ContactMapEntity>()
     fun snapshot(): Map<String, ContactMapEntity> = rows.toMap()
+
+    /** Back to a [snapshot]: a transaction that did not commit. */
+    fun restore(snapshot: Map<String, ContactMapEntity>) {
+        rows.clear()
+        rows.putAll(snapshot)
+    }
     override suspend fun upsert(entry: ContactMapEntity) { rows[entry.protonContactId] = entry }
     override suspend fun upsertAll(entries: List<ContactMapEntity>) {
         entries.forEach { rows[it.protonContactId] = it }

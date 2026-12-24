@@ -106,8 +106,24 @@ internal class SyncWorld(seed: Long) {
         writeSourceId = { _, rawId, id -> provider.writeSourceId(rawId, id) },
         fetchServerContact = { id -> processor.process(server.getContact(id).contact) },
         clock = { now },
+        inTransaction = ::transaction,
         logger = logger
     )
+
+    /** Room's transaction: the block's writes land together, or not at all when the run ends inside it. */
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun transaction(block: suspend () -> Unit) {
+        val queued = LinkedHashMap(outboxStore.entries)
+        val mapped = mapStore.snapshot()
+        try {
+            block()
+        } catch (t: Throwable) {
+            outboxStore.entries.clear()
+            outboxStore.entries.putAll(queued)
+            mapStore.restore(mapped)
+            throw t
+        }
+    }
 
     private fun readEngine() = ContactDetailSyncEngine(
         metadataPager = ContactsMetadataPager(server, pageSize = PAGE_SIZE),
@@ -330,6 +346,12 @@ internal class SyncWorld(seed: Long) {
                 record(markerOf(row)!!, row, local = false)
             }
         }
+    }
+
+    /** Proton's web client edits the contact [id]. */
+    fun webEdit(id: String) {
+        val target = server.contacts.getValue(id)
+        server.webEdit(id, cards(edited(serverRow(target)), id, target.uid))
     }
 
     /** The web client writes the whole card anew. */
