@@ -76,7 +76,8 @@ class LoginActivity : ComponentActivity() {
             attemptLogin = signInAfterCleanup(orchestrator),
             submitTotp = orchestrator::submitTwoFactorCode,
             retryKeyDerivation = orchestrator::retryKeyDerivation,
-            abortLogin = orchestrator::abort,
+            // A sign-in that finished but never got its account is wiped like an unfinished one.
+            abortLogin = { orchestrator.abort(accountRegistered = hasProtonAccount()) },
             submitSecondPassword = orchestrator::submitSecondPassword
         )
     }
@@ -98,10 +99,13 @@ class LoginActivity : ComponentActivity() {
             }
         }
 
+    private fun hasProtonAccount(): Boolean =
+        AccountManager.get(this).getAccountsByType(PROTON_ACCOUNT_TYPE).isNotEmpty()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         response = extractAuthenticatorResponse()
-        if (AccountManager.get(this).getAccountsByType(PROTON_ACCOUNT_TYPE).isNotEmpty()) {
+        if (hasProtonAccount()) {
             // One account at a time (ADR-0004, 2026-12-24). The view model is not created, so
             // nothing aborts a sign-in that never began and the live session stays as it is.
             response?.onError(AccountManager.ERROR_CODE_UNSUPPORTED_OPERATION, "already signed in")
