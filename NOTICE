@@ -51,6 +51,8 @@ specification for this project's contacts, auth, and crypto layers
   packages/components/containers/contacts/edit/ContactEditModal.tsx
   packages/components/containers/login/loginActions.ts
   packages/components/containers/login/loginHelper.ts
+    (as of the 2026-09-24 pin; at the current pin its logic lives in
+    packages/shared/lib/authentication/unlockKey.ts and twoFactor.ts)
   packages/components/containers/login/MinimalLoginContainer.tsx
   packages/components/containers/account/totp/TotpInputs.tsx
 
@@ -63,6 +65,20 @@ of the form:
   SPDX-FileCopyrightText: Proton AG and contributors
     (derived from ProtonMail/WebClients: <relative path>)
 
+Two other Proton repositories were read as references:
+
+  ProtonMail/go-srp
+  https://github.com/ProtonMail/go-srp
+  License: MIT (Copyright (c) 2019 Proton Technologies AG)
+  The SRP arithmetic and the password hash in :core:crypto were checked
+  against it (srp.go, hash.go).
+
+  ProtonMail/protoncore_android
+  https://github.com/ProtonMail/protoncore_android
+  The human-verification WebView in :app follows the pattern of its
+  HV3DialogFragment.kt. Its licence is the one stated in that
+  repository's source files; it is not restated here.
+
 ----------------------------------------------------------------------
 Third-party runtime dependencies
 ----------------------------------------------------------------------
@@ -74,30 +90,40 @@ checked at release time by a Gradle license-compatibility task.
   Bouncy Castle (org.bouncycastle:bcpg-jdk18on, bcprov-jdk18on, bcutil-jdk18on)
     License: MIT
   ez-vcard (com.googlecode.ez-vcard:ez-vcard)
-    License: New BSD
-  OkHttp (com.squareup.okhttp3:okhttp)
+    License: FreeBSD (BSD 2-Clause)
+  Pulled in by ez-vcard: vinnie (com.github.mangstadt:vinnie) and jsoup
+    (org.jsoup:jsoup), MIT; FreeMarker (org.freemarker:freemarker) and
+    Jackson Core (com.fasterxml.jackson.core:jackson-core), Apache 2.0
+  OkHttp (com.squareup.okhttp3:okhttp) and Okio (com.squareup.okio:okio)
     License: Apache 2.0
-  Retrofit (com.squareup.retrofit2:retrofit)
+  Retrofit (com.squareup.retrofit2:retrofit,
+            converter-kotlinx-serialization)
+    License: Apache 2.0
+  Kotlin standard library (org.jetbrains.kotlin:kotlin-stdlib)
     License: Apache 2.0
   kotlinx.serialization
     License: Apache 2.0
   kotlinx.coroutines
     License: Apache 2.0
-  AndroidX (room, work-manager, biometric, credentials,
-            activity, activity-compose, lifecycle-runtime-compose,
-            appcompat, core-ktx)
+  AndroidX (room, work-manager, activity, activity-compose,
+            lifecycle-runtime-compose, lifecycle-viewmodel, core-ktx)
     License: Apache 2.0
-  Jetpack Compose (ui, material3, foundation, ui-tooling-preview,
-                   compose-bom)
+  Jetpack Compose (ui, material3, material-icons-core, foundation,
+                   ui-tooling-preview, compose-bom)
     License: Apache 2.0
+
+The complete resolved list of what ships, with versions and licences,
+is app/src/main/assets/dependency-audit.json (ADR-0024); the app shows
+it under Dependencies.
 
 Test-only (not packaged in the APK):
 
-  JUnit 4, Kotest, Robolectric, OkHttp MockWebServer,
-  AndroidX test-junit / test-runner / test-rules, Room testing
+  JUnit 4, Robolectric, OkHttp MockWebServer, kotlinx-coroutines-test,
+  AndroidX test-junit / test-runner / test-rules, Compose UI test,
+  Room testing, WorkManager testing
     Licenses: EPL 1.0 / Apache 2.0 / various permissive
-  Android Lint API (com.android.tools.lint) — for the custom
-    PcontactsSensitiveLog rule module in :tools:lint
+  Android Lint API (com.android.tools.lint) — for the custom lint rules
+    (PcontactsSensitiveLog, PcontactsSharedPreferences) in :tools:lint
     License: Apache 2.0
 
 Dev-time only (not packaged, not imported at runtime):
@@ -108,19 +134,17 @@ Dev-time only (not packaged, not imported at runtime):
     itself against the captured JSON; nothing from the npm
     package reaches the APK.
     License: GPL-3.0
+  openpgp and bcryptjs — used by the same script, and no more.
+    Licenses: LGPL-3.0-or-later (openpgp), BSD-3-Clause (bcryptjs)
 
 ----------------------------------------------------------------------
 Bundled assets
 ----------------------------------------------------------------------
 
-The launcher-icon glyph (res/drawable/ic_launcher_foreground.xml) is
-derived from the Material Design Icons "person" symbol.
-    Source: https://github.com/google/material-design-icons
-    License: Apache 2.0
-The Proton-purple gradient background and the overall icon composition
-are original to this project. No Proton logo or wordmark is used (see
-Trademarks below); the resemblance is limited to the general visual
-style (gradient tile plus a single glyph).
+The launcher icon (res/drawable/ic_launcher_foreground.xml: a mark of
+three overlapping contact nodes, on a violet-to-teal gradient) is
+original to this project. No Proton logo or wordmark is used (see
+Trademarks below).
 
 ----------------------------------------------------------------------
 Trademarks
