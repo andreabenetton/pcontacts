@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.pcontacts.app.account.PROTON_ACCOUNT_TYPE
+import io.pcontacts.app.account.RemovedAccountCleanup
 import io.pcontacts.app.advisories.AdvisoryBootstrap
 import io.pcontacts.app.logging.AndroidLogcatSink
 import io.pcontacts.app.permissions.ContactsPermissionState
@@ -39,6 +40,8 @@ import io.pcontacts.app.verification.HumanVerificationActivity
 import io.pcontacts.core.logging.RedactingLogger
 import io.pcontacts.core.storage.SharedPreferencesUserPreferences
 import io.pcontacts.core.sync.AuthBootstrap
+import io.pcontacts.core.sync.auth.LoginResult
+import io.pcontacts.core.sync.auth.SrpLoginOrchestrator
 import io.pcontacts.feature.onboarding.LoginScreen
 import io.pcontacts.feature.onboarding.LoginUiState
 import io.pcontacts.feature.onboarding.LoginViewModel
@@ -49,6 +52,7 @@ import io.pcontacts.feature.settings.AuditIndicator
 import io.pcontacts.feature.settings.NotAffiliated
 import io.pcontacts.feature.settings.SignInFooter
 import io.pcontacts.feature.settings.SignInNotices
+import kotlinx.coroutines.CancellationException
 
 /**
  * AccountAuthenticator's addAccount Intent target. The system Settings →
@@ -69,7 +73,7 @@ class LoginActivity : ComponentActivity() {
     }
     private val viewModel: LoginViewModel by viewModels {
         LoginViewModel.Factory(
-            attemptLogin = orchestrator::login,
+            attemptLogin = signInAfterCleanup(orchestrator),
             submitTotp = orchestrator::submitTwoFactorCode,
             retryKeyDerivation = orchestrator::retryKeyDerivation,
             abortLogin = orchestrator::abort,
@@ -105,6 +109,8 @@ class LoginActivity : ComponentActivity() {
             finish()
             return
         }
+        // No account, so whatever is stored was left by one removed in Android's settings.
+        if (savedInstanceState == null) RemovedAccountCleanup.start(applicationContext, accountName = null)
         val audit = signedOutAudit()
         val storageUpgradeNotice = SharedPreferencesUserPreferences(this).secretsStorageUpgraded
         val contactsAccess = ContactsPermissionState.check(this, false) == ContactsPermissionStatus.GRANTED
@@ -248,3 +254,18 @@ private fun isTwoFactorStep(state: LoginUiState): Boolean = when (state) {
     is LoginUiState.TwoFactorFailed -> true
     else -> false
 }
+
+/**
+ * A sign-in that begins only once what a removed account left behind is gone (ADR-0004,
+ * 2026-12-24): the wipe must not run under the session this sign-in stores.
+ */
+private fun signInAfterCleanup(orchestrator: SrpLoginOrchestrator): suspend (String, CharArray) -> LoginResult =
+    { username, password ->
+        try {
+            RemovedAccountCleanup.await()
+        } catch (e: CancellationException) {
+            password.fill('\u0000')
+            throw e
+        }
+        orchestrator.login(username, password)
+    }

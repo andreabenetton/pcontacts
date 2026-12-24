@@ -83,6 +83,11 @@ issue or PR.
 | **Outbox** (`outbox` table in Room) | until push succeeds or is discarded; one live row per contact | plaintext SQLite; stores `op_type`, `payload_hash`, attempt metadata — no decrypted content | never on the wire | Contact IDs + operation types (low sensitivity). |
 | Local **ContactsContract** rows under our account | until logout | plaintext (Android provider does its own at-rest encryption per filesystem class) | shared with other apps via READ_CONTACTS permission | Full contact disclosure to any app the user has granted READ_CONTACTS. |
 
+"Logout" above is the app's "Sign out", and since 2026-12-24 also the removal of the account in
+Android's account settings: the same secrets, mappings and outbox are wiped and the session is
+revoked (ADR-0004, second amendment of 2026-12-24). Before, that removal left all of them in
+place.
+
 ---
 
 ## 3. Trust boundaries

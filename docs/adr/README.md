@@ -13,7 +13,7 @@ If a decision changes, do not edit the existing ADR — write a new one that sup
 | [0001](0001-license-gpl-3-only.md) | License — GPL-3.0-only | Accepted |
 | [0002](0002-native-kotlin-crypto.md) | Crypto strategy — native Kotlin (BouncyCastle + ported SRP/bcrypt-SHA512) | Accepted (clarified by 0019) |
 | [0003](0003-distribution-fdroid-first.md) | Distribution — F-Droid first, sideload-friendly | Accepted |
-| [0004](0004-account-authenticator-sync-adapter.md) | System integration — AccountAuthenticator + SyncAdapter (+ WorkManager) | Accepted (amended 2026-12-24) |
+| [0004](0004-account-authenticator-sync-adapter.md) | System integration — AccountAuthenticator + SyncAdapter (+ WorkManager) | Accepted (amended 2026-12-24 twice) |
 | [0005](0005-vcard-library-ezvcard.md) | vCard library — ez-vcard, no ical.js port | Accepted |
 | [0006](0006-mvp-read-only-single-account.md) | MVP scope — read-only, single account | Superseded by ADR-0018 |
 | [0007](0007-client-side-decryption-only.md) | Decrypt client-side only — never use server-side export | Accepted |

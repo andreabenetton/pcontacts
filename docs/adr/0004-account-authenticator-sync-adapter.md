@@ -1,6 +1,6 @@
 # ADR-0004: System integration — AccountAuthenticator + SyncAdapter, with WorkManager fallback
 
-- **Status:** Accepted (amended 2026-12-24)
+- **Status:** Accepted (amended 2026-12-24 twice)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 
@@ -84,4 +84,35 @@ Decision:
   "Add account" over an expired session is no longer possible.
 
 Validation: `ProtonAccountAuthenticatorTest` (Robolectric). Not validated on a device.
+
+## Amendment (2026-12-24, second): an account removed in Android's settings is signed out
+
+Found in the review of 2026-12-24. §Validation says that removing the account in Android's
+settings deletes our `RawContacts`. It did only that: the app's sign-out never ran, so the Proton
+session stayed valid, and the session tokens, the key password and the mappings stayed on the
+device. A later sign-in, possibly by another user, began over them.
+
+Decision:
+
+- `AccountRemovedReceiver` (manifest, not exported) listens for
+  `android.accounts.action.ACCOUNT_REMOVED` about our account type and runs
+  `LogoutOrchestrator.wipeAfterAccountRemoval`: the secret store first, then the mappings, outbox
+  and sync bookkeeping, then a revoke of the session with the tokens it read into memory before
+  the wipe, for at most five seconds (the receiver is on the system's clock). The contacts are
+  the provider's to remove.
+- The receiver acts only when the store holds a finished sign-in and no account of ours exists.
+  The app's own sign-out has wiped everything before it removes the account, and a sign-in that
+  follows it at once must not lose its half session to a late broadcast.
+- The sign-in form runs the same wipe when it opens without an account, and a sign-in waits for
+  it. A broadcast that never arrives (an app the user force-stopped, a vendor that holds
+  broadcasts back) therefore still leaves nothing for the next account; only the revoke is then
+  late.
+
+That the system delivers this broadcast to a manifest receiver of the authenticator's own
+package is recalled from AOSP's `AccountManagerService` (`getAccountRemovedReceivers`), not
+verified on a device. The second point above is what holds if it is wrong.
+
+Validation: `LogoutOrchestratorTest` (wipe order, bounded revoke, a store that cannot be wiped),
+`RemovedAccountCleanupTest` (Robolectric: our account only, never under a signed-in account, own
+sign-out left alone, a sign-in waits). Not validated on a device.
 

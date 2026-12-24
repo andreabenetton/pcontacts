@@ -30,6 +30,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   signed contact with such a part is listed as not verified, and an edit
   of it asks first, as it does after a failed signature check (ADR-0017).
 
+- **Removing the account in Android's settings now signs out.** Removing
+  the Proton Contacts account from Android's account settings, not with
+  "Sign out" in the app, removed the contacts and nothing else: the session
+  stayed valid on Proton, and the session keys and sync records stayed on
+  the phone. They are now wiped and the session is ended, as "Sign out"
+  does; the sign-in screen checks again before a new sign-in (ADR-0004).
+
 ### Fixed
 
 - **"Sign out" is available while a sync is running.** The button was

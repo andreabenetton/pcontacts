@@ -165,6 +165,21 @@
             </intent-filter>
         </receiver>
 
+        <!-- ADR-0004 (2026-12-24): the account was removed in Android's account settings, so
+             the app's sign-out never ran; the session, secrets and mappings are wiped here.
+             Not exported: the system sends this broadcast as the system uid. Delivery to a
+             manifest receiver of the authenticator's package is recalled from AOSP's
+             AccountManagerService, not verified on a device; the sign-in form runs the same
+             wipe before a sign-in, so a broadcast that never arrives leaves nothing behind
+             for the next account. -->
+        <receiver
+            android:name=".account.AccountRemovedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.accounts.action.ACCOUNT_REMOVED" />
+            </intent-filter>
+        </receiver>
+
     </application>
 
 </manifest>
