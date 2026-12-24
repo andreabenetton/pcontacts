@@ -13,6 +13,7 @@ import android.os.Bundle
 import io.pcontacts.app.contacts.ContactsAccountSettings
 import io.pcontacts.app.logging.AndroidLogcatSink
 import io.pcontacts.app.notifications.SyncNotifier
+import io.pcontacts.app.verification.VerificationRequest
 import io.pcontacts.core.logging.Logger
 import io.pcontacts.core.logging.RedactingLogger
 import io.pcontacts.core.proton.api.http.AppVersionRejectedException
@@ -146,7 +147,8 @@ class ProtonSyncAdapter(
             syncResult.stats.numAuthExceptions += 1
             logger.warn { "sync paused — human verification required (Code 9001)" }
             userPreferences.lastSyncErrorCode = SyncErrorCodes.VERIFICATION
-            notifier.notifyHumanVerification(account, e.verificationUrl)
+            val nonce = VerificationRequest.newNonce(userPreferences)
+            notifier.notifyHumanVerification(account, e.verificationUrl, nonce)
         } catch (e: AppVersionRejectedException) {
             syncResult.stats.numAuthExceptions += 1
             logger.warn { "sync stopped — app version rejected (Code ${e.protonCode}), update required" }

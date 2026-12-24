@@ -41,10 +41,12 @@ class SyncNotifier(private val context: Context) {
 
     fun notifyHumanVerification(
         @Suppress("UNUSED_PARAMETER") account: Account,
-        verificationUrl: String?
+        verificationUrl: String?,
+        nonce: String
     ) {
         val intent = mainActivityIntent().apply {
             putExtra(EXTRA_VERIFICATION_NEEDED, true)
+            putExtra(EXTRA_VERIFICATION_NONCE, nonce)
             if (verificationUrl != null) {
                 putExtra(EXTRA_VERIFICATION_URL, verificationUrl)
             }
@@ -194,6 +196,7 @@ class SyncNotifier(private val context: Context) {
     companion object {
         const val EXTRA_VERIFICATION_URL = "io.pcontacts.EXTRA_VERIFICATION_URL"
         const val EXTRA_VERIFICATION_NEEDED = "io.pcontacts.EXTRA_VERIFICATION_NEEDED"
+        const val EXTRA_VERIFICATION_NONCE = "io.pcontacts.EXTRA_VERIFICATION_NONCE"
         private const val NOTIFICATION_ID_REAUTH = 9002
         private const val NOTIFICATION_ID_VERIFICATION = 9001
         private const val NOTIFICATION_ID_FAILURE = 9003

@@ -41,7 +41,6 @@ import io.pcontacts.app.account.LogoutHelper
 import io.pcontacts.app.account.PROTON_ACCOUNT_TYPE
 import io.pcontacts.app.advisories.AdvisoryBootstrap
 import io.pcontacts.app.auth.LoginActivity
-import io.pcontacts.app.notifications.SyncNotifier
 import io.pcontacts.app.notifications.VulnerabilityNotice
 import io.pcontacts.app.permissions.ContactsPermissionBanner
 import io.pcontacts.app.permissions.ContactsPermissionState
@@ -55,6 +54,7 @@ import io.pcontacts.app.settings.startActivityIfAvailable
 import io.pcontacts.app.sync.SyncRequests
 import io.pcontacts.app.ui.PcontactsTheme
 import io.pcontacts.app.verification.HumanVerificationLauncher
+import io.pcontacts.app.verification.VerificationRequest
 import io.pcontacts.core.storage.SharedPreferencesUserPreferences
 import io.pcontacts.core.sync.AuthBootstrap
 import io.pcontacts.core.sync.contacts.SyncBootstrap
@@ -255,20 +255,13 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    /** True when the fallback dialog is to be shown; a request with a url opens the captcha. */
     private fun handleVerificationIntent(intent: Intent?): Boolean {
-        if (intent?.getBooleanExtra(SyncNotifier.EXTRA_VERIFICATION_NEEDED, false) != true) {
-            return false
-        }
-        val url = intent.getStringExtra(SyncNotifier.EXTRA_VERIFICATION_URL)
-        intent.removeExtra(SyncNotifier.EXTRA_VERIFICATION_NEEDED)
-        intent.removeExtra(SyncNotifier.EXTRA_VERIFICATION_URL)
-
-        if (url != null) {
-            pendingVerificationReturn = true
-            HumanVerificationLauncher.launch(this, url)
-            return false
-        }
-        return true
+        val request = VerificationRequest.take(intent, SharedPreferencesUserPreferences(this)) ?: return false
+        val url = request.url ?: return true
+        pendingVerificationReturn = true
+        HumanVerificationLauncher.launch(this, url)
+        return false
     }
 
     /** A prompt sync after a grant or a verification return; the user's Android sync switch still wins. */

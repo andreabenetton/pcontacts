@@ -74,6 +74,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The sign-in screen cannot be captured.** The screens where the
   password, the second password and the 2FA code are typed are kept out
   of screenshots, screen recordings, casts and the recent-apps preview.
+- **Only the app's own notification can open the verification page.**
+  Another app could start pcontacts with extras that opened Proton's
+  verification page or its fallback dialog. The request is now tied to
+  a random value the sync stores when it posts the notification, and
+  is honoured once.
 
 ### Fixed
 

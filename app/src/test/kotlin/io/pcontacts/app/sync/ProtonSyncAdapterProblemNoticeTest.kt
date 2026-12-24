@@ -18,6 +18,7 @@ import io.pcontacts.app.account.PROTON_ACCOUNT_TYPE
 import io.pcontacts.app.notifications.NotificationChannels
 import io.pcontacts.app.notifications.SyncNotifier
 import io.pcontacts.core.proton.api.http.AppVersionRejectedException
+import io.pcontacts.core.proton.api.http.HumanVerificationRequiredException
 import io.pcontacts.core.storage.InMemoryUserPreferences
 import io.pcontacts.core.sync.contacts.SyncReport
 import io.pcontacts.core.sync.contacts.WriteReport
@@ -162,6 +163,21 @@ class ProtonSyncAdapterProblemNoticeTest {
         prefs.lastSyncRunAtMillis = 0
         run(failing())
         assertTrue(notifications().isEmpty())
+    }
+
+    @Test fun a_verification_notification_carries_the_nonce_the_run_stored() {
+        val challenged = ProtonSyncAdapter(
+            app,
+            syncRunner = { _, _, _ -> throw HumanVerificationRequiredException("https://verify.proton.me/?token=abc") },
+            userPreferences = prefs,
+            settingsInitializer = { _, _, _ -> true }
+        )
+
+        run(challenged)
+
+        val sent = shadowOf(notifications().single().contentIntent).savedIntent
+        assertEquals(prefs.verificationNonce, sent.getStringExtra(SyncNotifier.EXTRA_VERIFICATION_NONCE))
+        assertTrue(prefs.verificationNonce!!.isNotEmpty())
     }
 
     @Test fun a_rejected_app_version_asks_for_an_update_not_a_verification() {
