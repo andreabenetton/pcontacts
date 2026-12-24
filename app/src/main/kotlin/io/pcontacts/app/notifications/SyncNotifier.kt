@@ -131,15 +131,22 @@ class SyncNotifier(private val context: Context) {
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID_DELETES_HELD)
     }
 
+    /** Said once: while it is showing, later failed runs do not post it again. */
     fun notifyPersistentFailure(
         @Suppress("UNUSED_PARAMETER") account: Account,
         @Suppress("UNUSED_PARAMETER") reason: String
     ) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (manager.activeNotifications.any { it.id == NOTIFICATION_ID_FAILURE }) return
         post(
             id = NOTIFICATION_ID_FAILURE,
             title = R.string.notification_sync_failure_title,
             text = R.string.notification_sync_failure_text
         )
+    }
+
+    fun clearPersistentFailure() {
+        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID_FAILURE)
     }
 
     @Suppress("LongParameterList") // one parameter per notification facet

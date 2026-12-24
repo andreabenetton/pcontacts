@@ -28,8 +28,12 @@ import io.pcontacts.core.sync.contacts.decrypt.DecryptUnavailableException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 private const val MILLIS_PER_SECOND = 1000L
+
+// No completed run for this long (or two sync intervals, if longer) is said in a notification.
+private const val PERSISTENT_FAILURE_MIN_HOURS = 24L
 
 /**
  * SyncAdapter — wires the system sync framework (ADR-0004) to the
@@ -174,11 +178,19 @@ class ProtonSyncAdapter(
         }
     }
 
-    /** A failed run Android may retry: an I/O failure to the framework, [code] for the Sync card. */
+    /**
+     * A failed run Android may retry: an I/O failure to the framework, [code] for the Sync card.
+     * When no run has completed for a day, or for two sync intervals if that is longer, a
+     * notification says so. It was tied to `SyncResult.tooManyRetries`, which only an adapter
+     * sets and this one never did, so it could not fire (review 2026-12-24). A sync that has
+     * never completed is the first one, started from the app with its card on screen.
+     */
     private fun recordRetryableFailure(account: Account, syncResult: SyncResult, code: String, detail: String) {
         syncResult.stats.numIoExceptions += 1
         userPreferences.lastSyncErrorCode = code
-        if (syncResult.tooManyRetries) {
+        val lastRun = userPreferences.lastSyncRunAtMillis
+        val quietHours = maxOf(PERSISTENT_FAILURE_MIN_HOURS, 2 * userPreferences.syncIntervalHours)
+        if (lastRun > 0 && System.currentTimeMillis() - lastRun >= TimeUnit.HOURS.toMillis(quietHours)) {
             notifier.notifyPersistentFailure(account, detail)
         }
     }
@@ -235,6 +247,7 @@ class ProtonSyncAdapter(
         val now = System.currentTimeMillis()
         userPreferences.lastSyncRunAtMillis = now
         userPreferences.lastSyncErrorCode = null
+        notifier.clearPersistentFailure()
         userPreferences.lastSyncFailedContacts = readReport.failed
         val converged = readReport.failed == 0 && writeReport.failed == 0 &&
             writeReport.conflicted == 0 && writeReport.quarantined == 0

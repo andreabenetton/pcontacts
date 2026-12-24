@@ -142,6 +142,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **One unreadable address key no longer stops the sync.** An address
   key whose token signature could not be parsed ended the whole run;
   that key is now skipped like any other key that fails its check.
+- **A sync that keeps failing is now reported.** The "Contact sync
+  failed" notification depended on a signal that was never raised, so
+  it never appeared. It now shows once when no sync has completed for
+  a day (or two sync intervals, if that is longer) and goes away with
+  the next completed sync.
 
 ### Internal
 

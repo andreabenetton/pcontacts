@@ -31,6 +31,8 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = Application::class)
@@ -116,6 +118,50 @@ class ProtonSyncAdapterProblemNoticeTest {
         run(adapter(readFailed = 2), manual = true)
         assertTrue(notifications().isEmpty())
         assertEquals(0, prefs.syncProblemsNotified)
+    }
+
+    private fun failing() = ProtonSyncAdapter(
+        app,
+        syncRunner = { _, _, _ -> throw IOException("no route to host") },
+        userPreferences = prefs,
+        settingsInitializer = { _, _, _ -> true }
+    )
+
+    @Test fun a_day_of_failed_runs_is_said_once_and_cleared_by_the_next_completed_run() {
+        // Review 2026-12-24: this notification hung on a flag nothing ever set.
+        prefs.syncIntervalHours = 6
+        prefs.lastSyncRunAtMillis = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(25)
+
+        run(failing())
+        val posted = notifications().single()
+        assertEquals(
+            app.getString(R.string.notification_sync_failure_title),
+            posted.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+        )
+
+        run(failing())
+        assertEquals("not posted again while it shows", 1, notifications().size)
+
+        run(adapter(readFailed = 0))
+        assertTrue(notifications().isEmpty())
+    }
+
+    @Test fun failed_runs_within_a_day_or_two_intervals_of_a_completed_run_stay_quiet() {
+        prefs.lastSyncRunAtMillis = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(23)
+        run(failing())
+        assertTrue(notifications().isEmpty())
+
+        // A 24-hour interval: one missed run is not yet "repeatedly".
+        prefs.syncIntervalHours = 24
+        prefs.lastSyncRunAtMillis = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(47)
+        run(failing())
+        assertTrue(notifications().isEmpty())
+    }
+
+    @Test fun a_first_sync_that_fails_posts_no_failure_notification() {
+        prefs.lastSyncRunAtMillis = 0
+        run(failing())
+        assertTrue(notifications().isEmpty())
     }
 
     @Test fun a_rejected_app_version_asks_for_an_update_not_a_verification() {
