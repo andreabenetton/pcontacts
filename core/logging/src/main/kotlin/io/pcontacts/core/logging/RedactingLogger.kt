@@ -7,10 +7,9 @@ package io.pcontacts.core.logging
  * The default `Logger` implementation. Pure Kotlin — applies `Redactor` to
  * every message and throwable, then forwards to a `LogSink`.
  *
- * Production app wires this with `NoOpSink` and `minLevel = LogLevel.WARN`
- * (so even WARN/ERROR records are silently dropped unless an operator-controlled
- * sink replaces NoOpSink). Debug builds wire `AndroidLogcatSink` and
- * `LogLevel.DEBUG`.
+ * The app installs `AndroidLogcatSink` as the process-wide sink at start, in
+ * every build (`ProcessLogSink`), so redacted records reach logcat. A logger
+ * built with `NoOpSink` drops its records.
  */
 class RedactingLogger(
     private val tag: String,
