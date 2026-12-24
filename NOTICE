@@ -76,8 +76,10 @@ Two other Proton repositories were read as references:
   ProtonMail/protoncore_android
   https://github.com/ProtonMail/protoncore_android
   The human-verification WebView in :app follows the pattern of its
-  HV3DialogFragment.kt. Its licence is the one stated in that
-  repository's source files; it is not restated here.
+  HV3DialogFragment.kt.
+  License: GPL-3.0-or-later (Copyright (c) Proton Technologies AG), as
+  stated in the header of that file. The repository has no licence file
+  at its root (checked 2026-12-24).
 
 ----------------------------------------------------------------------
 Third-party runtime dependencies
@@ -171,6 +173,12 @@ Third-party assets
   Used as app/src/main/res/drawable/ic_source_device.xml, to mark a
   contact stored on the device itself in the import list. Android is a
   trademark of Google LLC.
+
+  Material Design Icons — "account_circle"
+  https://github.com/google/material-design-icons
+  License: Apache 2.0 (Copyright Google LLC)
+  Used, recoloured, as app/src/main/res/drawable/ic_account_pcontacts.xml,
+  the small icon Contacts apps show next to the pcontacts account.
 
   Material Design Icons — "visibility", "visibility_off"
   https://github.com/google/material-design-icons

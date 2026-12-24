@@ -1,6 +1,6 @@
 <!--
-    SPDX-License-Identifier: GPL-3.0-only
-    SPDX-FileCopyrightText: 2026 pcontacts contributors
+    SPDX-License-Identifier: Apache-2.0
+    SPDX-FileCopyrightText: Google LLC — Material Design Icons "account_circle" (https://github.com/google/material-design-icons), Apache License 2.0; recoloured.
 
     Small (24dp) account-source icon for the per-RawContact chip
     that Contacts apps (Fossify, AOSP Contacts) render next to each
@@ -10,7 +10,7 @@
     launchers are too large for the chip surface; this drawable
     is the dedicated 24dp asset for that surface.
 
-    Glyph: Material-style account_circle (circle + person
+    Glyph: Material's account_circle (circle + person
     silhouette), filled with the pcontacts brand purple-blue
     that approximates the launcher gradient's mid-tone.
 -->
