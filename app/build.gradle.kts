@@ -74,6 +74,13 @@ android {
         }
     }
 
+    // The app's lint run is the one CI gate, and it has to see every module: without this it
+    // reported only what is in :app, so the SensitiveLog rule (ADR-0015) was not enforced in
+    // any library module (review 2026-12-24).
+    lint {
+        checkDependencies = true
+    }
+
     buildFeatures {
         compose = true
     }

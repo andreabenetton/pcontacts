@@ -3,6 +3,7 @@
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.android.lint)
     // ADR-0017 §3 amendment: the merge base is persisted as versioned JSON of the decrypted model.
     alias(libs.plugins.kotlin.serialization)
 }
@@ -18,7 +19,15 @@ kotlin {
     }
 }
 
+// ADR-0015: the SensitiveLog rule runs here too. A pure-JVM module has no Android Lint of
+// its own, so the rule never saw this module (review 2026-12-24); only that rule is run.
+lint {
+    checkOnly += "PcontactsSensitiveLog"
+    abortOnError = true
+}
+
 dependencies {
+    lintChecks(project(":tools:lint"))
     // ADR-0005: vCard 4.0 parser/serializer. Apache 2.0 → GPL-3.0 compatible.
     implementation(libs.ezvcard)
 

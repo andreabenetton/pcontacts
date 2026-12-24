@@ -1,6 +1,6 @@
 # ADR-0015: No telemetry, no Google Services, no proprietary dependencies
 
-- **Status:** Accepted (amended 2026-09-22 — ADR-0025 carves out one opt-in network path, off by default, to `api.osv.dev` for the runtime advisory check; everything else stands)
+- **Status:** Accepted (amended 2026-09-22 — ADR-0025 carves out one opt-in network path, off by default, to `api.osv.dev` for the runtime advisory check; everything else stands; amended 2026-12-24 — the Lint rules reach every module)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 - **Related:** ADR-0001, ADR-0003, ADR-0007, ADR-0009
@@ -85,3 +85,21 @@ Deferred:
 - `apkanalyzer files list` post-build assertion against a forbidden-file pattern list.
 
 The CI workflow (`.github/workflows/build.yml`) runs `checkForbiddenDependencies` + `:app:checkLicense` + `:app:lintDebug` (which includes the Sensitive-Log rule) + `:app:assembleRelease` (R8) on every push / PR.
+
+## Amendment (2026-12-24): the Lint rules reach every module
+
+The review of 2026-12-24 found that `PcontactsSensitiveLog` was enforced in `:app` only:
+
+- CI runs `:app:lintDebug`, and without `checkDependencies` that run reports nothing found in
+  a library module. A `println` planted in `:core:storage` passed.
+- The pure-JVM modules (`:core:crypto`, `:core:proton-api`, `:core:proton-contacts`,
+  `:core:advisories`, `:core:logging`) had no Android Lint at all.
+
+Now `:app` sets `lint { checkDependencies = true }`, and the five pure-JVM modules apply the
+`com.android.lint` plugin with the project's rules and `checkOnly` set to the logging rule. One
+run of `:app:lintDebug` reports a violation in any module; a `println` planted in `:core:crypto`
+and one in `:core:storage` both fail it. The same run enforces `PcontactsSharedPreferences`
+(ADR-0009) in every Android module.
+
+CI's unit-test list had also left out `:core:advisories:test` and `:core:logging:test`; both
+are in `build.yml` and `release.yml` now.

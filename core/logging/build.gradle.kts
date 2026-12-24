@@ -3,6 +3,7 @@
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.android.lint)
 }
 
 java {
@@ -16,7 +17,15 @@ kotlin {
     }
 }
 
+// ADR-0015: the SensitiveLog rule runs here too. A pure-JVM module has no Android Lint of
+// its own, so the rule never saw this module (review 2026-12-24); only that rule is run.
+lint {
+    checkOnly += "PcontactsSensitiveLog"
+    abortOnError = true
+}
+
 dependencies {
+    lintChecks(project(":tools:lint"))
     testImplementation(libs.junit)
 }
 
