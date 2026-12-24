@@ -187,6 +187,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Editing an email, phone or address keeps Proton's ordering.** A
   change to one entry removed its `PREF=2…n`, the order Proton keeps
   among the non-primary entries.
+- **A sync stopped at the wrong moment can no longer delete a contact
+  that was changed on Proton.** When a contact deleted on the phone had
+  been edited on Proton, pcontacts held the deletion back and asked. It
+  noted Proton's new state before it recorded the question; if Android
+  stopped the app between the two, the next sync saw nothing to ask
+  about and deleted the contact. Both are now written together
+  (ADR-0029).
 
 ### Internal
 

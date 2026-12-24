@@ -365,6 +365,7 @@ object SyncBootstrap {
             logger = logger,
             mergeBases = mergeBases,
             bulkDeleteApprovedAt = { prefs.bulkDeleteApprovedAtMillis },
+            inTransaction = { block -> db.withTransaction { block() } },
             readDirtyContacts = { account ->
                 withContext(Dispatchers.IO) { dirtyReader.readDirty(account) }
             },

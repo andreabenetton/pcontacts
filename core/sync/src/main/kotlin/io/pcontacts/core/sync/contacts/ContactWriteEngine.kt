@@ -119,6 +119,11 @@ class ContactWriteEngine(
      * confirms everything, for callers that have nobody to ask (tests of other paths).
      */
     private val bulkDeleteApprovedAt: () -> Long = { Long.MAX_VALUE },
+    /**
+     * Runs the database writes of one decision as one transaction, so a process stopped between
+     * them leaves none of them behind (ADR-0029). The default runs them as they come, for tests.
+     */
+    private val inTransaction: suspend (suspend () -> Unit) -> Unit = { it() },
     /** ([SyncPhase.SENDING], changes sent, changes to send) — a delete still in its grace period is not one. */
     private val onProgress: (phase: SyncPhase, done: Int, total: Int) -> Unit = { _, _, _ -> },
     private val clock: () -> Long = System::currentTimeMillis,
@@ -407,15 +412,15 @@ class ContactWriteEngine(
             return WriteReport.EMPTY
         }
         return try {
-            when (checkBeforeDelete(entry)) {
-                DeleteCheck.GONE -> {
+            when (val check = checkBeforeDelete(entry)) {
+                DeleteCheck.Gone -> {
                     logger.info { "push: already deleted on Proton idTag=${entry.protonContactId.hashCode()}" }
                     contactMapDao.deleteByProtonId(entry.protonContactId)
                     outboxDao.deleteById(entry.id)
                     WriteReport(pushed = 1, deleted = 1)
                 }
-                DeleteCheck.EDITED -> serverEditedConflict(entry)
-                DeleteCheck.UNCHANGED -> {
+                is DeleteCheck.Edited -> serverEditedConflict(entry, check.server)
+                DeleteCheck.Unchanged -> {
                     val response = contactsApi.deleteContacts(BulkDeleteRequest(ids = listOf(entry.protonContactId)))
                     requireItemAccepted(response, entry.protonContactId)
                     contactMapDao.deleteByProtonId(entry.protonContactId)
@@ -563,7 +568,13 @@ class ContactWriteEngine(
      * leaves the outbox, and the mapping becomes a conflict the user settles (keep the phone's
      * version as a new Proton contact, or delete it here too).
      */
-    private enum class DeleteCheck { GONE, EDITED, UNCHANGED }
+    private sealed interface DeleteCheck {
+        object Gone : DeleteCheck
+        object Unchanged : DeleteCheck
+
+        /** Changed on Proton since the merge base; [server] is what Proton holds now. */
+        class Edited(val server: DecryptedContact) : DeleteCheck
+    }
 
     /**
      * What Proton holds before a local deletion is pushed (ADR-0017, 2026-10-01): the contact
@@ -575,24 +586,32 @@ class ContactWriteEngine(
         val server = try {
             fetchServerContact(id)
         } catch (e: HttpException) {
-            if (isGoneOnProton(e)) return DeleteCheck.GONE
+            if (isGoneOnProton(e)) return DeleteCheck.Gone
             throw e
-        } ?: return DeleteCheck.UNCHANGED
+        } ?: return DeleteCheck.Unchanged
         val base = MergeBaseCodec.load(mergeBases, id)
         val current = MergeBaseCodec.canonical(server)
-        if (base == null || current == null) return DeleteCheck.UNCHANGED
+        if (base == null || current == null) return DeleteCheck.Unchanged
         val photoNow = current.serverPhotoHash ?: current.photo?.let { PhotoHash.of(it.data) }
         val fieldsChanged = !ContactPatch.diff(base, current.copy(photo = null)).isEmpty
-        if (!fieldsChanged && photoNow == base.serverPhotoHash) return DeleteCheck.UNCHANGED
-        // Proton's state becomes the base: "delete anyway" then passes this check unless it changes again.
-        MergeBaseCodec.save(mergeBases, id, server)
-        return DeleteCheck.EDITED
+        if (!fieldsChanged && photoNow == base.serverPhotoHash) return DeleteCheck.Unchanged
+        return DeleteCheck.Edited(server)
     }
 
-    private suspend fun serverEditedConflict(entry: OutboxEntity): WriteReport {
+    /**
+     * The delete is held back and the user decides. The new base, the conflict and the removal of
+     * the queued delete are one transaction: a run stopped after the base alone was saved found,
+     * on its next attempt, a Proton copy equal to its base and sent the delete unasked
+     * (review 2026-12-24, ADR-0029).
+     */
+    private suspend fun serverEditedConflict(entry: OutboxEntity, server: DecryptedContact): WriteReport {
         logger.warn { "pushDelete: edited on Proton meanwhile; kept as a conflict idTag=${entry.protonContactId.hashCode()}" }
-        contactMapDao.markConflict(entry.protonContactId, SERVER_EDITED_CONFLICT)
-        outboxDao.deleteById(entry.id)
+        inTransaction {
+            // Proton's state becomes the base: "delete anyway" then passes the check unless it changes again.
+            MergeBaseCodec.save(mergeBases, entry.protonContactId, server)
+            contactMapDao.markConflict(entry.protonContactId, SERVER_EDITED_CONFLICT)
+            outboxDao.deleteById(entry.id)
+        }
         return WriteReport(conflicted = 1)
     }
 

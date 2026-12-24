@@ -47,12 +47,14 @@ import io.pcontacts.core.protoncontacts.DecryptedPhoto
 import io.pcontacts.core.protoncontacts.PhotoHash
 import io.pcontacts.core.protoncontacts.ProtonAdjustment
 import io.pcontacts.core.storage.InMemoryMergeBaseStore
+import io.pcontacts.core.storage.MergeBaseStore
 import io.pcontacts.core.storage.db.dao.ContactMapDao
 import io.pcontacts.core.storage.db.dao.OutboxDao
 import io.pcontacts.core.storage.db.entity.ContactMapEntity
 import io.pcontacts.core.storage.db.entity.OutboxEntity
 import io.pcontacts.core.sync.contacts.encrypt.NoEncryptionKeyException
 import io.pcontacts.core.sync.contacts.merge.MergeBaseCodec
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -2434,6 +2436,68 @@ class ContactWriteEngineTest {
         assertTrue(outbox.entries.isEmpty())
         val newBase = MergeBaseCodec.load(mergeBases, "ct-1")!!
         assertEquals("Proton's state is the new base", listOf("added on the web"), newBase.notes)
+    }
+
+    /** A merge-base store that, like Room, keeps a transaction's writes only if it commits. */
+    private class TransactionalBases : MergeBaseStore {
+        private val committed = InMemoryMergeBaseStore()
+        private var pending: MutableMap<String, ByteArray>? = null
+
+        override suspend fun load(protonContactId: String): ByteArray? =
+            pending?.get(protonContactId) ?: committed.load(protonContactId)
+
+        override suspend fun save(protonContactId: String, plaintext: ByteArray) {
+            val open = pending
+            if (open != null) open[protonContactId] = plaintext else committed.save(protonContactId, plaintext)
+        }
+
+        suspend fun transaction(block: suspend () -> Unit) {
+            val writes = mutableMapOf<String, ByteArray>().also { pending = it }
+            try {
+                block()
+            } finally {
+                pending = null
+            }
+            writes.forEach { (id, bytes) -> committed.save(id, bytes) }
+        }
+    }
+
+    @Test fun a_run_stopped_while_it_holds_back_a_delete_does_not_send_that_delete_on_the_next_run() = runTest {
+        // Review 2026-12-24 (H1): the new base was saved on its own, before the conflict was
+        // recorded. Stopped in between, the next run compared Proton's edited contact with a
+        // base that already held the edit, found no change, and deleted it unasked.
+        val api = WriteFakeApi()
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        val bases = TransactionalBases()
+        contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+        queuedDelete(outbox)
+        val base = sampleContact("ct-1")
+        MergeBaseCodec.save(bases, "ct-1", base)
+        val edited = base.copy(notes = listOf("added on the web"))
+        val stoppedAtTheConflict = object : ContactMapDao by contactMap {
+            override suspend fun markConflict(id: String, error: String) {
+                throw CancellationException("process stopped")
+            }
+        }
+        fun engine(dao: ContactMapDao) = ContactWriteEngine(
+            contactsApi = api,
+            serializer = serializer,
+            outboxDao = outbox,
+            contactMapDao = dao,
+            mergeBases = bases,
+            fetchServerContact = { edited },
+            inTransaction = bases::transaction,
+            clock = { 2_000_000_000L }
+        )
+
+        runCatching { engine(stoppedAtTheConflict).push(testAccount) }
+        val report = engine(contactMap).push(testAccount)
+
+        assertNull("the edit made on Proton is not deleted", api.lastDeleteRequest)
+        assertEquals(1, report.conflicted)
+        assertEquals(SERVER_EDITED_CONFLICT, contactMap.findByProtonId("ct-1")!!.lastError)
+        assertTrue(outbox.entries.isEmpty())
     }
 
     @Test fun a_delete_undone_on_the_phone_is_dropped_without_a_request() = runTest {
