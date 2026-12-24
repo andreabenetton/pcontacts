@@ -7,13 +7,13 @@ pcontacts is a GPL-3.0 Android app that connects your Proton Mail contacts to An
 ## Features
 
 - **Two-way sync** between Proton Mail and Android: contacts appear as ordinary Android contacts, and changes made on the phone go back to Proton.
-- Names, several email addresses and phone numbers, addresses, organisation, notes, birthday and anniversary, nickname, website and photo; Proton's contact groups become Android groups.
+- Names, several email addresses and phone numbers, addresses, organisation, notes, chat (instant-messaging) accounts, birthday and anniversary, nickname, website and photo; Proton's contact groups become Android groups.
 - **On-device encryption and decryption**: decrypted contacts never leave the phone through pcontacts.
 - Proton sign-in with **two-factor authentication** (authenticator code or recovery code) and Proton's human verification.
 - Automatic sync at an interval you choose (1, 3, 6, 12 or 24 hours, or off), and a Sync now button.
 - **Conflicts** — the same contact changed on both sides — are merged when they touch different fields and otherwise left to you to settle.
-- **Safe deletions**: a contact deleted on the phone reaches Proton only after a one-hour grace period, during which it can be cancelled.
-- **Import from other apps**: copy phone numbers and other details that WhatsApp, Telegram, Signal or the phone itself keep for a person into the Proton contact, or create the Proton contact; contacts that Android would delete (saved under no account) can be moved into Proton instead.
+- **Safe deletions**: a contact deleted on the phone reaches Proton only after a one-hour grace period, during which it can be cancelled; more than 10 deletions at once are not sent until you confirm them in the app.
+- **Import from other apps**: copy phone numbers and other details that WhatsApp, Telegram, Signal or the phone itself keep for a person into the Proton contact, or create the Proton contact; contacts that Android would delete (saved by an app such as WhatsApp under a "Phone" storage that no app owns) can be moved into Proton instead.
 - Shows which installed apps can read your contacts.
 - No Google Play Services, no telemetry, no closed-source dependencies; the list of shipped dependencies and their known advisories is in the app.
 
@@ -51,7 +51,11 @@ pcontacts mirrors your Proton address book. If Proton Mail's **Automatically sav
 
 ### Some details added on the phone are not kept
 
-pcontacts syncs the details listed under [Features](#features). A few others that a contact editor may let you add to a contact in the Proton account are not sent to Proton and are removed from the phone at the next sync: phonetic names, custom labels of phone numbers and email addresses, dates other than birthday and anniversary, relations and SIP addresses.
+pcontacts syncs the details listed under [Features](#features). A few others that a contact editor may let you add to a contact in the Proton account are not sent to Proton and are removed from the phone the next time pcontacts rewrites the contact from Proton (for a new contact, at the next sync): phonetic names, custom labels of phone numbers and email addresses, dates other than birthday and anniversary, relations and SIP addresses.
+
+### One Proton account at a time
+
+pcontacts holds one Proton account. To use another, sign out first; "Add account" in Android's settings shows a message and opens nothing while one is signed in.
 
 ## FAQ
 
@@ -60,10 +64,12 @@ Practical questions from real phones, answered in [`docs/FAQ.md`](docs/FAQ.md):
 - [A contact I saved from WhatsApp disappeared after signing out, or after the 2.0 update](docs/FAQ.md#a-contact-i-saved-from-whatsapp-disappeared-after-signing-out-or-after-the-20-update)
 - [WhatsApp shows a phone number instead of the name](docs/FAQ.md#whatsapp-shows-a-phone-number-instead-of-the-name)
 - [The Contacts app shows two or three entries for one person](docs/FAQ.md#the-contacts-app-shows-two-or-three-entries-for-one-person)
+- [My device contacts show Proton details after the first sync](docs/FAQ.md#my-device-contacts-show-proton-details-after-the-first-sync)
 - [How do I make new contacts go to Proton?](docs/FAQ.md#how-do-i-make-new-contacts-go-to-proton)
 - [What does sign-out delete, and what does it keep?](docs/FAQ.md#what-does-sign-out-delete-and-what-does-it-keep)
 - [Why did 2.0 ask me to sign in again and download everything?](docs/FAQ.md#why-did-20-ask-me-to-sign-in-again-and-download-everything)
 - [I turned on two-password mode (or changed my password) and pcontacts asks me to sign in again](docs/FAQ.md#i-turned-on-two-password-mode-or-changed-my-password-and-pcontacts-asks-me-to-sign-in-again)
+- [I cannot take a screenshot of the sign-in screen](docs/FAQ.md#i-cannot-take-a-screenshot-of-the-sign-in-screen)
 - [When does pcontacts show a notification?](docs/FAQ.md#when-does-pcontacts-show-a-notification)
 - [A change failed and shows a code. What does it mean?](docs/FAQ.md#a-change-failed-and-shows-a-code-what-does-it-mean)
 - [I deleted a contact on a Samsung and pcontacts asks what to do](docs/FAQ.md#i-deleted-a-contact-on-a-samsung-and-pcontacts-asks-what-to-do)

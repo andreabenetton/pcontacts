@@ -37,9 +37,10 @@ What to do:
 - Move it with pcontacts: in *Import details from linked contacts*, open the
   contact and tap **Move to Proton**. The contact itself moves into the
   Proton account — star, ringtone and links included — and the next sync
-  creates it on Proton. The dialog names anything Proton would not keep
-  (other dates, relations, SIP addresses); **Create** copies the details
-  instead and leaves the original alone (ADR-0026).
+  creates it on Proton. The dialog names other dates, relations and SIP
+  addresses, which Proton would not keep; phonetic names and custom labels
+  are not kept either. **Create** copies the details instead and leaves
+  the original alone (ADR-0026).
 - Or move the contact yourself before it is lost: open it in
   the Contacts app (Google Contacts, Fossify Contacts, ...) and use "Move to
   another account", choosing the Proton account. pcontacts pushes it at the
@@ -190,6 +191,11 @@ Proton account from the phone, wipes the app's bookkeeping and secrets, and
 removes the Android account. It leaves the rows of every other account
 alone, apart from the provider cleanup described in the first question.
 
+Removing the Proton Contacts account in Android's Settings → Accounts
+does the same: the session is ended and the app's bookkeeping and secrets
+are wiped. Sign-out also works with the Contacts permission revoked;
+Android removes the account's contacts when the account goes.
+
 Local edits in the Proton account that were not sent yet are lost with the
 rows. The sync card shows pending and failed changes before you sign out;
 run "Sync now" and let the card reach "Up to date" first. Signing out
@@ -219,17 +225,30 @@ on Proton come back unchanged; local edits that had not been sent yet are
 lost, as with any sign-out — let a sync finish before changing these
 settings.
 
+## I cannot take a screenshot of the sign-in screen
+
+The screens where the password, the second password and the 2FA code are
+typed are kept out of screenshots, screen recordings, casts and the
+recent-apps preview. To capture a sign-in error for a report, open the ⋮
+menu on that screen and turn on **Allow screenshots**. It applies at once
+and stays as set, through a sign-out too, until you turn it off.
+
 ## When does pcontacts show a notification?
 
-Only from background work, one trigger each:
+One trigger each:
 
 - **Sign in required**: a sync finds the session unusable, or the 2.0
   update needs the one-time sign-in.
 - **Verification required**: Proton demands a captcha (code 9001).
 - **pcontacts needs an update**: Proton no longer accepts this version of
   the app; only an update helps.
-- **Sync keeps failing**: a network or internal error persisted through
-  Android's own retries. A single failed run never notifies.
+- **Contact sync failed**: a sync failed and no sync has completed for a
+  day (or for two sync intervals, if that is longer). Shown once; the next
+  completed sync removes it.
+- **Deletions wait for your confirmation**: a background sync found more
+  than 10 contacts deleted on the phone and due on Proton at once. Nothing
+  is deleted on Proton until you choose **Delete on Proton** or **Keep
+  all** on the sync card.
 - **Contacts with problems**: a background sync left failed, quarantined
   or conflicted contacts; posted once per change of the count, removed by a
   clean run. A sync started from the app stays silent because the card is
@@ -277,7 +296,7 @@ to the system page: nothing syncs on its own then, only "Sync now" works.
 
 Fossify Contacts shows the source under each entry. Google Contacts shows
 the account below the name when a contact is opened. The Proton account
-appears under the e-mail address you signed in with.
+appears under the email address or username you signed in with.
 
 ## "Send via Proton Mail" shows another app's icon, or asks which app to open
 
@@ -317,7 +336,9 @@ between the two:
   group in Samsung Contacts) stays on the phone: it is not sent to Proton,
   and its members are dropped the next time the contact is updated from
   Proton. Renaming or deleting a Proton group on the phone is not sent to
-  Proton either.
+  Proton either: the next sync puts Proton's name back, and a deleted
+  group comes back with all its members. A group renamed on Proton is
+  renamed on the phone.
 - **Contact groups need a paid Proton plan.** On a free plan Proton has no
   contact groups, and there is nothing to sync.
 
