@@ -5,7 +5,7 @@
 
 # ADR-0027: Group membership changed on the phone is pushed to Proton
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-24)
 - **Date:** 2026-10-07
 - **Deciders:** project owner
 - **Related:** ADR-0008 (Room mapping), ADR-0010 (ContactsContract write strategy), ADR-0017 (bidirectional sync; §8 deferred groups), ADR-0018 (scope expansion)
@@ -86,3 +86,45 @@ emails, against the label set Proton last reported for the contact.**
   survived the pull; leaving pushed `groups +0 -1` and stayed gone; joining after removing the
   email was refused ("group needs an email") while the email removal reached Proton, and
   Discard put Proton's state back. The label answer's exact shape stays `[U]`; it was accepted.
+
+## Amendment (2026-12-24): a group deleted on the phone is not a membership change
+
+Found in the review of 2026-12-24. Deleting, renaming and creating groups stays out of scope:
+Proton is authoritative for the set of groups and their names. Two gaps made a group deleted on
+the phone destroy data on Proton instead:
+
+- Android's Contacts apps delete a group by marking its row `DELETED = 1` and the provider drops
+  the group's membership rows with it. The row kept its `SOURCE_ID`, so the pull took it for the
+  group and never made it anew.
+- The members' rows then had no membership, and the next edit of any of them pushed
+  `base − local`: every member that was edited later was unlabelled on Proton.
+
+Decisions, each one stricter than before:
+
+1. **A tombstone is no group.** `LocalGroupsWriter` reads only rows with `DELETED = 0`; the pull
+   makes the group anew beside the tombstone and writes every contact Proton has under that label
+   again, whether or not Proton changed it.
+2. **The tombstone goes last.** It is removed only once every such contact was written in the same
+   run. A contact the pull must leave alone (a change of its own still queued, a conflict, a failed
+   fetch) keeps it for the next run, so a run that is stopped half-way repeats the recovery.
+3. **While a tombstone stays, its label is unknown to the push**, also when the group already
+   exists again: nothing is labelled or unlabelled for it.
+4. **A label is removed only while its group exists on the phone.** `removed` is
+   `(base − local) ∩ labels with a live group`; without the group nobody can have taken the
+   contact out of it there.
+5. **A group follows Proton's name.** A label renamed on Proton renames the phone's group; before,
+   only new groups got a title.
+
+A group renamed on the phone is renamed back at the next sync, and one deleted there comes back
+with its members: the phone cannot yet change Proton's groups, and it no longer damages them.
+
+`[A]` That the provider drops the membership rows of a group deleted without the sync-adapter flag
+is recalled from AOSP's `ContactsProvider2` and is asserted by the emulator test
+`a_group_deleted_as_a_contacts_app_deletes_it_is_made_anew_and_purged_last`; decisions 1 to 4 hold
+either way, since they act on the tombstone and not on how the memberships were lost.
+
+Validation: `LocalGroupsWriterTest` (rename, tombstone, purge, other accounts), the two emulator
+tests in `ContactsContractInstrumentedTest`, `ContactDetailSyncEngineGroupsTest` (member rewritten
+before the purge, unaffected contact skipped, tombstone kept while a member waits),
+`ContactWriteEngineTest` (a group gone from the phone is not a group the contact left). Not
+validated on a live account: the test account is on the free plan, which has no groups.

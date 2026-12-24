@@ -105,6 +105,94 @@ class ContactDetailSyncEngineGroupsTest {
         assertEquals("L-a", dao.findByProtonId("c1")!!.serverLabelIds)
     }
 
+    /** A phone whose group `L-a` can be deleted: [reconcile] then makes it anew under another row. */
+    private class PhoneGroups {
+        var rows = mapOf("L-a" to 11L, "L-b" to 12L)
+        var tombstones = emptySet<String>()
+        var purges = 0
+
+        fun deleteGroupA() {
+            tombstones = setOf("L-a")
+            rows = rows + ("L-a" to 21L)
+        }
+
+        fun purge() {
+            purges += 1
+            tombstones = emptySet()
+        }
+    }
+
+    private fun engine(api: DetailFakeApi, dao: DetailFakeContactMapDao, applier: DetailFakeApplier, phone: PhoneGroups) =
+        newEngine(
+            api,
+            dao,
+            applier,
+            labelsApi = labels,
+            reconcileGroups = { _, _ -> phone.rows },
+            deletedGroupLabels = { phone.tombstones },
+            purgeDeletedGroups = { phone.purge() },
+            hasLocalMutation = { queuedChange }
+        )
+
+    private var queuedChange = false
+
+    @Test fun a_member_of_a_group_deleted_on_the_phone_gets_its_membership_back_before_the_tombstone_goes() = runTest {
+        // Review 2026-12-24: Proton's labels had not changed, so the contact was skipped, the
+        // phone kept it out of the group, and its next push unlabelled it on Proton.
+        val api = api(labelled(100L, "L-a"), labelled(100L, "L-a"))
+        val dao = DetailFakeContactMapDao()
+        val applier = DetailFakeApplier(base = 1L)
+        val phone = PhoneGroups()
+        val engine = engine(api, dao, applier, phone)
+        engine.sync(account)
+        val fetched = api.getContactCallCount
+        phone.deleteGroupA()
+
+        engine.sync(account)
+
+        assertEquals(fetched + 1, api.getContactCallCount)
+        val written = applier.lastIntents.filterIsInstance<RawContactOpIntent.UpdateContact>().single().row
+        assertEquals("in the group made anew", listOf(21L), written.groupRowIds)
+        assertEquals(1, phone.purges)
+    }
+
+    @Test fun a_contact_under_no_deleted_label_is_still_skipped() = runTest {
+        val api = api(labelled(100L, "L-b"), labelled(100L, "L-b"))
+        val dao = DetailFakeContactMapDao()
+        val phone = PhoneGroups()
+        val engine = engine(api, dao, DetailFakeApplier(base = 1L), phone)
+        engine.sync(account)
+        val fetched = api.getContactCallCount
+        phone.deleteGroupA()
+
+        engine.sync(account)
+
+        assertEquals(fetched, api.getContactCallCount)
+        assertEquals("nobody waits for a membership", 1, phone.purges)
+    }
+
+    @Test fun the_tombstone_stays_while_a_member_the_pull_must_leave_alone_has_no_membership() = runTest {
+        val api = api(labelled(100L, "L-a"), labelled(100L, "L-a"), labelled(100L, "L-a"))
+        val dao = DetailFakeContactMapDao()
+        val applier = DetailFakeApplier(base = 1L)
+        val phone = PhoneGroups()
+        val engine = engine(api, dao, applier, phone)
+        engine.sync(account)
+        phone.deleteGroupA()
+        queuedChange = true
+
+        engine.sync(account)
+
+        assertEquals("the phone still owns a change to the contact: not rewritten, not purged", 0, phone.purges)
+
+        queuedChange = false
+        engine.sync(account)
+
+        assertEquals(1, phone.purges)
+        val written = applier.lastIntents.filterIsInstance<RawContactOpIntent.UpdateContact>().single().row
+        assertEquals(listOf(21L), written.groupRowIds)
+    }
+
     @Test fun labels_that_cannot_be_read_leave_the_base_unknown() = runTest {
         val failing = object : ProtonLabelsApi {
             override suspend fun listLabels(type: Int): GetLabelsResponse = error("labels down")

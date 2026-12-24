@@ -3093,6 +3093,25 @@ class ContactWriteEngineTest {
         assertTrue(api.labelled.isEmpty())
     }
 
+    @Test fun a_group_that_is_gone_from_the_phone_is_not_read_as_a_group_the_contact_left() = runTest {
+        // Review 2026-12-24: a group deleted on the phone takes its memberships with it, and
+        // every member was then unlabelled on Proton. Without the group on the phone, nobody
+        // can have taken the contact out of it there. The group it really left still goes.
+        val api = WriteFakeApi().apply {
+            serverEmails = listOf(email("e1", "L-friends", "L-work", "L-club"))
+        }
+
+        groupPush(
+            api,
+            rowGroups = emptyList(),
+            base = "L-club,L-friends,L-work",
+            labelIds = mapOf(7L to "L-friends", 9L to "L-club")
+        )
+
+        assertEquals(listOf("L-club", "L-friends"), api.unlabelled.map { it.labelId }.sorted())
+        assertTrue(api.labelled.isEmpty())
+    }
+
     @Test fun groups_changed_on_proton_since_the_base_are_left_alone() = runTest {
         // Proton added L-other since the base; the phone only joined L-friends.
         val api = WriteFakeApi().apply { serverEmails = listOf(email("e1", "L-work", "L-other")) }

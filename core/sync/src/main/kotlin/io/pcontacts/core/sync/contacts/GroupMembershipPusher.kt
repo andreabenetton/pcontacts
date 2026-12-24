@@ -31,11 +31,22 @@ internal class GroupMembershipPusher(
 
     enum class Outcome { NOTHING, DONE, NEEDS_EMAIL }
 
-    /** [base] or [local] null: not known, and nothing is pushed (fail closed). */
-    suspend fun push(id: String, base: Set<String>?, local: Set<String>?): Outcome {
-        if (base == null || local == null) return Outcome.NOTHING
-        val added = local - base
-        val removed = base - local
+    /**
+     * What the phone says about a contact's groups: the [labels] it is in, and every label that
+     * has a group on the phone at all ([known]).
+     */
+    data class PhoneGroups(val labels: Set<String>, val known: Set<String>)
+
+    /**
+     * [base] or [phone] null: not known, and nothing is pushed (fail closed). A label is removed
+     * only while its group exists on the phone: without the group, the contact cannot have been
+     * taken out of it there. A group deleted on the phone takes its memberships with it, and
+     * that read as every member leaving (review 2026-12-24).
+     */
+    suspend fun push(id: String, base: Set<String>?, phone: PhoneGroups?): Outcome {
+        if (base == null || phone == null) return Outcome.NOTHING
+        val added = phone.labels - base
+        val removed = (base - phone.labels).intersect(phone.known)
         if (added.isEmpty() && removed.isEmpty()) return Outcome.NOTHING
         val emails = contactsApi.getContact(id).contact.contactEmails
         if (added.isNotEmpty() && emails.isEmpty()) return Outcome.NEEDS_EMAIL

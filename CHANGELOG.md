@@ -44,8 +44,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sync failed, and so did every sync after it. The step is now done in
   parts. The lists of unverified and unsigned contacts had the same
   limit and came up empty beyond it; they are read in parts too.
+- **Deleting a contact group on the phone no longer removes its members
+  from the group on Proton.** The phone's Contacts app deletes a group
+  together with its memberships, and each member edited afterwards was
+  then taken out of the group on Proton too, while the group itself never
+  came back on the phone. Groups are still managed on Proton: the next sync
+  now brings the deleted group back with all its members and removes
+  nobody on Proton.
 - **A group renamed on Proton is renamed on the phone.** Only new groups
-  were written, so the phone kept the old name.
+  got their name; a rename on Proton, or a group renamed on the phone, kept
+  the old one.
 - **"Use phone version" no longer replaces Proton's photo with the
   phone's copy.** Android keeps a reduced copy of a contact photo.
   Choosing the phone version in a conflict about anything else sent that

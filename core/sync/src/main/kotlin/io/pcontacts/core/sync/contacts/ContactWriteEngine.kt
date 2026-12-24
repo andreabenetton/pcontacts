@@ -460,7 +460,7 @@ class ContactWriteEngine(
                     recordAdjustments(id, adjustments)
                 }
                 val base = GroupMembershipPusher.split(mapping.serverLabelIds)
-                if (groups.push(id, base, localLabels(account, row)) == GroupMembershipPusher.Outcome.NEEDS_EMAIL) {
+                if (groups.push(id, base, phoneGroups(account, row)) == GroupMembershipPusher.Outcome.NEEDS_EMAIL) {
                     return refuseGroupsWithoutEmail(entry, payload, row)
                 }
                 // [A] Proton stores exactly the cards it accepted, so the payload is the
@@ -488,16 +488,19 @@ class ContactWriteEngine(
     }
 
     /**
-     * The Proton labels of the phone contact's groups; null when not known (no account, or the
-     * account's groups unreadable), and then no group change is pushed. Groups created on the
-     * phone have no label and are left out (ADR-0027).
+     * The phone contact's groups as Proton labels, beside every label that has a group on the
+     * phone; null when not known (no account, or the account's groups unreadable), and then no
+     * group change is pushed. Groups created on the phone have no label and are left out
+     * (ADR-0027).
      */
-    private suspend fun localLabels(account: Account?, row: ContactRow): Set<String>? {
+    private suspend fun phoneGroups(account: Account?, row: ContactRow): GroupMembershipPusher.PhoneGroups? {
         if (account == null) return null
-        if (row.groupRowIds.isEmpty()) return emptySet()
         val labelOf = groupLabelIds(account)
         if (labelOf.isEmpty()) return null
-        return row.groupRowIds.mapNotNullTo(HashSet()) { labelOf[it] }
+        return GroupMembershipPusher.PhoneGroups(
+            labels = row.groupRowIds.mapNotNullTo(HashSet()) { labelOf[it] },
+            known = labelOf.values.toSet()
+        )
     }
 
     /**

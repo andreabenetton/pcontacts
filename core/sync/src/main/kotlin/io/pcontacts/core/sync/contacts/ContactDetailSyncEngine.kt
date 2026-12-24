@@ -105,6 +105,15 @@ class ContactDetailSyncEngine(
      */
     private val reconcileGroups: suspend (Account, List<ProtonLabel>) -> Map<String, Long> = { _, _ -> emptyMap() },
     /**
+     * The labels of the account's groups that were deleted on the phone and are still there as
+     * tombstones (ADR-0027, 2026-12-24). Deleting a group on the phone is not written back: the
+     * provider dropped its members' memberships, [reconcileGroups] makes the group anew, and
+     * every contact Proton has under such a label is written again.
+     */
+    private val deletedGroupLabels: suspend (Account) -> Set<String> = { emptySet() },
+    /** Removes those tombstones, once every such contact has its memberships back. */
+    private val purgeDeletedGroups: suspend (Account) -> Unit = {},
+    /**
      * (phase, items done, phase total) — [SyncPhase.CHECKING] when the run
      * starts, [SyncPhase.DOWNLOADING] per contact that has to be fetched
      * (the total is those contacts, not the server's; each chunk is written
@@ -174,9 +183,11 @@ class ContactDetailSyncEngine(
         //     holds and are marked for a refetch, so the memberships are
         //     recomputed once labels are back. An empty label set is a
         //     known state and does delete local groups.
+        var deletedLabels: Set<String> = emptySet()
         val labelMap: Map<String, Long>? = try {
             val labels = labelsApi.listLabels(LabelType.CONTACT_GROUP).labels
                 .map { ProtonLabel(id = it.id, name = it.name.ifBlank { it.id }) }
+            deletedLabels = deletedGroupLabels(account)
             reconcileGroups(account, labels)
         } catch (e: HumanVerificationRequiredException) {
             // Don't degrade to "sync without groups" — abort the whole sync so
@@ -186,7 +197,11 @@ class ContactDetailSyncEngine(
             throw e
         } catch (t: Throwable) {
             logger.warn(t) { "labels fetch / reconcile failed; group state unknown this run, memberships kept" }
+            deletedLabels = emptySet()
             null
+        }
+        if (deletedLabels.isNotEmpty()) {
+            logger.warn { "${deletedLabels.size} group(s) deleted on the phone are made anew; their members are rewritten" }
         }
 
         // 1b. Cheap metadata enumeration → ID + ModifyTime + labelIds.
@@ -258,6 +273,8 @@ class ContactDetailSyncEngine(
         val toFetch = ArrayList<String>()
         // Rows the phone still owns a change to: never overwritten or deleted by this pull.
         val protectedIds = HashSet<String>()
+        // Contacts whose phone row holds Proton's groups once this run's writes are in.
+        val groupsWritten = HashSet<String>()
 
         for ((sourceId, serverModifyTime) in serverModifyTimes) {
             val liveRawId = existing[sourceId]
@@ -309,7 +326,11 @@ class ContactDetailSyncEngine(
             val baseKnown = stored?.lastKnownServerPayload != null
             val skipEligible = serverUnchanged && storedFormatCurrent && baseKnown
             val labelBase = labelBaseOf(serverLabelIds[sourceId], labelMap, stored)
-            if (skipEligible && liveRawId != null && labelsSettled(stored, liveRawId, labelBase, labelOfRow)) {
+            // Under a label whose group was deleted on the phone, the membership is gone: rewrite.
+            val membershipLost = serverLabelIds[sourceId].orEmpty().any { it in deletedLabels }
+            val groupsRight = !membershipLost && skipEligible && liveRawId != null &&
+                labelsSettled(stored, liveRawId, labelBase, labelOfRow)
+            if (groupsRight) {
                 // Cheap-skip: server says unchanged AND the stored hash
                 // is in the current writer format AND the merge base is
                 // stored AND the provider still holds the row. If the
@@ -395,6 +416,7 @@ class ContactDetailSyncEngine(
                     labelBase = labelBaseOf(serverLabelIds[sourceId], labelMap, stored)
                 )
                 perContactMeta[sourceId] = meta
+                groupsWritten += sourceId
 
                 if (stored?.contentHash == newHash && liveRawId != null) {
                     // ModifyTime bumped but visible content unchanged, and the
@@ -481,6 +503,11 @@ class ContactDetailSyncEngine(
             }
             // What was asked is not what was deleted: a row edited meanwhile stays (ADR-0010, 2026-11-18).
             applied += result.copy(deletedContacts = dropMappingsOfDeletedRows(account, deletions))
+        }
+
+        if (deletedLabels.isNotEmpty()) {
+            val restored = groupsWritten - applied.tooLargeSourceIds.toSet()
+            settleDeletedGroups(account, deletedLabels, serverLabelIds, restored)
         }
 
         val deletedCount = applied.deletedContacts
@@ -597,6 +624,28 @@ class ContactDetailSyncEngine(
         totalOpsApplied = totalOpsApplied + other.totalOpsApplied,
         tooLargeSourceIds = tooLargeSourceIds + other.tooLargeSourceIds
     )
+
+    /**
+     * Ends the recovery of groups deleted on the phone (ADR-0027, 2026-12-24): their tombstones
+     * are removed once every contact Proton has under one of [deletedLabels] was [rewritten] by
+     * this run, memberships included. A contact this run left alone (a change of its own still
+     * queued, a conflict, a failed fetch) keeps the tombstones for the next run; while they
+     * stay, the push sends nothing for those labels, so a membership still missing is not read
+     * as one the user removed.
+     */
+    private suspend fun settleDeletedGroups(
+        account: Account,
+        deletedLabels: Set<String>,
+        serverLabelIds: Map<String, List<String>>,
+        rewritten: Set<String>
+    ) {
+        val waiting = serverLabelIds.count { (id, labels) -> id !in rewritten && labels.any { it in deletedLabels } }
+        if (waiting > 0) {
+            logger.warn { "$waiting contact(s) still wait for the memberships of a group deleted on the phone" }
+            return
+        }
+        purgeDeletedGroups(account)
+    }
 
     /**
      * The group base to store for a contact (ADR-0027): Proton's labels when they were read

@@ -238,9 +238,9 @@ object SyncBootstrap {
             hasLocalMutation = { id -> db.outboxDao().findByContact(id).isNotEmpty() },
             hasLiveOutboxRow = { id -> db.outboxDao().findLive(id) != null },
             applyIntents = { account, intents -> withContext(Dispatchers.IO) { applier.apply(account, intents) } },
-            reconcileGroups = { account, labels ->
-                withContext(Dispatchers.IO) { groupsWriter.reconcile(account, labels) }
-            },
+            reconcileGroups = { acct, labels -> withContext(Dispatchers.IO) { groupsWriter.reconcile(acct, labels) } },
+            deletedGroupLabels = { account -> withContext(Dispatchers.IO) { groupsWriter.deletedLabelIds(account) } },
+            purgeDeletedGroups = { account -> withContext(Dispatchers.IO) { groupsWriter.purgeDeleted(account) } },
             onProgress = progressSink(context),
             saveMergeBase = { id, contact -> MergeBaseCodec.save(mergeBases, id, contact) },
             readLocalPhotoHash = localPhotoHashReader(dataReader),
@@ -325,9 +325,9 @@ object SyncBootstrap {
             hasLocalMutation = { id -> db.outboxDao().findByContact(id).isNotEmpty() },
             hasLiveOutboxRow = { id -> db.outboxDao().findLive(id) != null },
             applyIntents = { account, intents -> withContext(Dispatchers.IO) { applier.apply(account, intents) } },
-            reconcileGroups = { account, labels ->
-                withContext(Dispatchers.IO) { groupsWriter.reconcile(account, labels) }
-            },
+            reconcileGroups = { acct, labels -> withContext(Dispatchers.IO) { groupsWriter.reconcile(acct, labels) } },
+            deletedGroupLabels = { account -> withContext(Dispatchers.IO) { groupsWriter.deletedLabelIds(account) } },
+            purgeDeletedGroups = { account -> withContext(Dispatchers.IO) { groupsWriter.purgeDeleted(account) } },
             onProgress = progressSink(context),
             saveMergeBase = { id, contact -> MergeBaseCodec.save(mergeBases, id, contact) },
             readLocalPhotoHash = localPhotoHashReader(readDataReader),
