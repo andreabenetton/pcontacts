@@ -14,9 +14,9 @@ Fonctionnalités :
 
 * Connexion SRP avec authentification à deux facteurs TOTP.
 * Déchiffrement exclusivement local — vos contacts ne sont jamais envoyés ailleurs que dans le carnet d'adresses système de votre appareil.
-* Prise en charge complète des champs vCard : nom, e-mail, téléphone, adresse, organisation, notes, messagerie instantanée, photos et appartenance aux groupes.
+* Synchronise les noms, adresses e-mail, numéros de téléphone, adresses, l'organisation, les notes, les comptes de messagerie instantanée, l'anniversaire et la date anniversaire, le surnom, le site web, la photo et l'appartenance aux groupes.
 * Synchronisation bidirectionnelle : les modifications faites dans l'app Contacts du système sont renvoyées à Proton avec un chiffrement de bout en bout.
-* Suppression douce avec un délai de grâce d'une heure, pour pouvoir annuler les suppressions accidentelles avant qu'elles n'atteignent le serveur.
+* Suppression douce avec un délai de grâce d'une heure, pour pouvoir annuler les suppressions accidentelles avant qu'elles n'atteignent le serveur. Plus de 10 suppressions à la fois attendent votre confirmation.
 * Détection des conflits par champ lorsque le téléphone et Proton ont tous deux des modifications sur le même contact.
 * Synchronisation périodique en arrière-plan via SyncAdapter et WorkManager.
 * Pas de Google Play Services, pas de télémétrie, pas d'outils d'analyse, pas de pistage.

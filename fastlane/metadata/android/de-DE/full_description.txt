@@ -14,9 +14,9 @@ Funktionen:
 
 * SRP-Anmeldung mit TOTP-Zwei-Faktor-Authentifizierung.
 * Ausschließlich lokale Entschlüsselung -- Ihre Kontakte werden nirgendwohin gesendet außer in das Systemadressbuch auf Ihrem Gerät.
-* Vollständige vCard-Feldunterstützung: Name, E-Mail, Telefon, Adresse, Organisation, Notizen, Instant Messaging, Fotos und Gruppenzugehörigkeit.
+* Synchronisiert Namen, E-Mail-Adressen, Telefonnummern, Adressen, Organisation, Notizen, Chat-Konten, Geburtstag und Jahrestag, Spitznamen, Website, Foto und Gruppenzugehörigkeit.
 * Bidirektionale Synchronisierung: Änderungen in der System-Kontakte-App werden mit Ende-zu-Ende-Verschlüsselung an Proton zurückgesendet.
-* Soft-Delete mit einer einstündigen Karenzzeit, damit versehentliche Löschungen vor der Übertragung an den Server rückgängig gemacht werden können.
+* Soft-Delete mit einer einstündigen Karenzzeit, damit versehentliche Löschungen vor der Übertragung an den Server rückgängig gemacht werden können. Mehr als 10 Löschungen auf einmal warten auf Ihre Bestätigung.
 * Konflikterkennung auf Feldebene, wenn sowohl das Telefon als auch Proton Änderungen am selben Kontakt vorgenommen haben.
 * Periodische Hintergrundsynchronisierung über SyncAdapter und WorkManager.
 * Keine Google Play Services, keine Telemetrie, keine Analysesoftware, kein Tracking.

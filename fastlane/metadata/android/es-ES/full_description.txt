@@ -14,9 +14,9 @@ Características:
 
 * Inicio de sesión SRP con autenticación de dos factores TOTP.
 * Descifrado solo en el cliente — tus contactos nunca se envían a ningún sitio salvo a la agenda del sistema en tu dispositivo.
-* Soporte completo de campos vCard: nombre, correo, teléfono, dirección, organización, notas, mensajería instantánea, fotos y pertenencia a grupos.
+* Sincroniza nombres, direcciones de correo, números de teléfono, direcciones, organización, notas, cuentas de chat, cumpleaños y aniversario, apodo, sitio web, foto y pertenencia a grupos.
 * Sincronización bidireccional: los cambios hechos en la app Contactos del sistema se devuelven a Proton con cifrado de extremo a extremo.
-* Eliminación suave con un período de gracia de 1 hora para poder cancelar las eliminaciones accidentales antes de que lleguen al servidor.
+* Eliminación suave con un período de gracia de 1 hora para poder cancelar las eliminaciones accidentales antes de que lleguen al servidor. Más de 10 eliminaciones a la vez esperan tu confirmación.
 * Detección de conflictos por campo cuando tanto el teléfono como Proton tienen cambios en el mismo contacto.
 * Sincronización periódica en segundo plano mediante SyncAdapter y WorkManager.
 * Sin Google Play Services, sin telemetría, sin analíticas, sin rastreo.
