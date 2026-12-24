@@ -114,6 +114,11 @@ class ContactWriteEngine(
     private val groupLabelIds: suspend (Account) -> Map<Long, String> = { emptyMap() },
     /** Values conformed to Proton's editor rules in a change Proton took, often none (ADR-0017, 2026-10-15). */
     private val recordAdjustments: suspend (protonContactId: String, Set<ProtonAdjustment>) -> Unit = { _, _ -> },
+    /**
+     * When the user last confirmed a large batch of deletions ([BulkDeleteGuard]). The default
+     * confirms everything, for callers that have nobody to ask (tests of other paths).
+     */
+    private val bulkDeleteApprovedAt: () -> Long = { Long.MAX_VALUE },
     /** ([SyncPhase.SENDING], changes sent, changes to send) — a delete still in its grace period is not one. */
     private val onProgress: (phase: SyncPhase, done: Int, total: Int) -> Unit = { _, _, _ -> },
     private val clock: () -> Long = System::currentTimeMillis,
@@ -319,7 +324,9 @@ class ContactWriteEngine(
         }
 
         val now = clock()
-        val sending = survivors.count { !(it.opType == OutboxEntity.OpType.DELETE && inGrace(it, now)) }
+        val held = BulkDeleteGuard.held(survivors, now, bulkDeleteApprovedAt()).mapTo(HashSet()) { it.id }
+        if (held.isNotEmpty()) logger.warn { "push: ${held.size} deletions held until confirmed in the app" }
+        val sending = survivors.count { it.id !in held && !(it.opType == OutboxEntity.OpType.DELETE && inGrace(it, now)) }
         if (sending > 0) onProgress(SyncPhase.SENDING, 0, sending)
         var sent = 0
         val progressLock = Any()
@@ -327,7 +334,7 @@ class ContactWriteEngine(
         val createdUids = createdUids(survivors)
         val semaphore = Semaphore(MAX_CONCURRENT_PUSHES)
         val results = coroutineScope {
-            survivors.map { entry ->
+            survivors.filter { it.id !in held }.map { entry ->
                 async {
                     semaphore.withPermit { pushEntry(entry, account, createdUids) }.also { report ->
                         if (report.skippedGrace == 0) {
@@ -341,7 +348,7 @@ class ContactWriteEngine(
             }.awaitAll()
         }
 
-        return results.fold(WriteReport.EMPTY) { acc, r -> acc + r }
+        return results.fold(WriteReport(heldDeletes = held.size)) { acc, r -> acc + r }
     }
 
     private suspend fun pushEntry(

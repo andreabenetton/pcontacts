@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 pcontacts contributors
+
+package io.pcontacts.core.sync.contacts
+
+import io.pcontacts.core.protoncontacts.ContactSerializer
+import io.pcontacts.core.storage.db.entity.OutboxEntity
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * More than ten deletions due at once wait for the user (ADR-0017, 2026-12-24). Review
+ * 2026-12-24: after the grace hour every queued deletion went to Proton, however many there
+ * were and with nobody told, and a deletion on Proton cannot be undone.
+ */
+class BulkDeleteHoldTest {
+
+    private val queuedAt = 1_700_000_000_000L
+    private val afterGrace = queuedAt + ContactWriteEngine.GRACE_PERIOD_MS + 1
+
+    private fun delete(n: Int, createdAt: Long = queuedAt, id: String = "ct-$n") = OutboxEntity(
+        id = n.toLong(),
+        protonContactId = id,
+        opType = OutboxEntity.OpType.DELETE,
+        payloadHash = "",
+        createdAt = createdAt
+    )
+
+    private suspend fun push(
+        outbox: WriteFakeOutboxDao,
+        api: WriteFakeApi = WriteFakeApi(),
+        approvedAt: Long = 0L,
+        now: Long = afterGrace
+    ): WriteReport = ContactWriteEngine(
+        contactsApi = api,
+        serializer = ContactSerializer(encryptOp = { error("a delete encrypts nothing") }),
+        outboxDao = outbox,
+        contactMapDao = WriteFakeContactMapDao(),
+        bulkDeleteApprovedAt = { approvedAt },
+        clock = { now }
+    ).push()
+
+    private suspend fun outboxOf(vararg entries: OutboxEntity) = WriteFakeOutboxDao().also { dao ->
+        entries.forEach { dao.insert(it) }
+    }
+
+    @Test fun eleven_deletions_due_at_once_are_held_and_none_is_sent() = runTest {
+        val api = WriteFakeApi()
+        val outbox = outboxOf(*Array(11) { delete(it + 1) })
+
+        val report = push(outbox, api)
+
+        assertEquals(11, report.heldDeletes)
+        assertEquals(0, report.deleted)
+        assertNull(api.lastDeleteRequest)
+        assertEquals("they stay queued", 11, outbox.entries.size)
+    }
+
+    @Test fun the_held_deletions_go_once_the_user_has_confirmed_them() = runTest {
+        val api = WriteFakeApi()
+        val outbox = outboxOf(*Array(11) { delete(it + 1) })
+
+        val report = push(outbox, api, approvedAt = afterGrace - 1)
+
+        assertEquals(0, report.heldDeletes)
+        assertEquals(11, report.deleted)
+        assertTrue(outbox.entries.isEmpty())
+    }
+
+    @Test fun ten_deletions_go_without_a_question() = runTest {
+        val outbox = outboxOf(*Array(10) { delete(it + 1) })
+
+        val report = push(outbox)
+
+        assertEquals(0, report.heldDeletes)
+        assertEquals(10, report.deleted)
+    }
+
+    @Test fun a_confirmation_does_not_cover_deletions_made_after_it() = runTest {
+        val later = queuedAt + 10
+        val outbox = outboxOf(*Array(11) { delete(it + 1, createdAt = later) })
+
+        val report = push(outbox, approvedAt = queuedAt, now = later + ContactWriteEngine.GRACE_PERIOD_MS + 1)
+
+        assertEquals(11, report.heldDeletes)
+    }
+
+    @Test fun other_changes_are_sent_while_the_deletions_wait() = runTest {
+        val api = WriteFakeApi()
+        val unsent = delete(12, id = LOCAL_ID_PREFIX + "7")
+        val outbox = outboxOf(*Array(11) { delete(it + 1) }, unsent)
+
+        val report = push(outbox, api)
+
+        assertEquals("the delete of a contact that never reached Proton is not held", 11, report.heldDeletes)
+        assertTrue(outbox.entries.values.none { it.protonContactId == unsent.protonContactId })
+    }
+
+    @Test fun deletions_still_in_their_grace_hour_do_not_count() {
+        val due = List(10) { delete(it + 1) }
+        val fresh = List(5) { delete(it + 20, createdAt = afterGrace - 5) }
+
+        assertTrue(BulkDeleteGuard.held(due + fresh, now = afterGrace, approvedAt = 0L).isEmpty())
+        assertEquals(11, BulkDeleteGuard.held(due + delete(11), now = afterGrace, approvedAt = 0L).size)
+    }
+}

@@ -351,7 +351,7 @@ object SyncBootstrap {
             serializer,
             mergeBases,
             logger,
-            progressSink(context)
+            context
         )
         return writeEngine to readEngine
     }
@@ -366,8 +366,9 @@ object SyncBootstrap {
         serializer: ContactSerializer,
         mergeBases: MergeBaseStore,
         logger: Logger,
-        onProgress: (SyncPhase, Int, Int) -> Unit
+        context: Context
     ): ContactWriteEngine {
+        val prefs = SharedPreferencesUserPreferences(context.applicationContext)
         val dirtyReader = DirtyContactReader(provider)
         val dataReader = RawContactDataReader(provider)
         val dirtyClearer = DirtyFlagClearer(provider)
@@ -379,6 +380,7 @@ object SyncBootstrap {
             contactMapDao = db.contactMapDao(),
             logger = logger,
             mergeBases = mergeBases,
+            bulkDeleteApprovedAt = { prefs.bulkDeleteApprovedAtMillis },
             readDirtyContacts = { account ->
                 withContext(Dispatchers.IO) { dirtyReader.readDirty(account) }
             },
@@ -421,7 +423,7 @@ object SyncBootstrap {
                 val rows = adjustments.map { ProtonAdjustmentEntity(protonContactId, it.key, now) }
                 if (rows.isNotEmpty()) db.protonAdjustmentDao().upsert(rows)
             },
-            onProgress = onProgress
+            onProgress = progressSink(context)
         )
     }
 

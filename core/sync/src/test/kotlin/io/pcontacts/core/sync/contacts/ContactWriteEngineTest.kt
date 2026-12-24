@@ -3303,7 +3303,7 @@ class ContactWriteEngineTest {
 
 // --- fakes ---
 
-private class WriteFakeApi : ProtonContactsApi {
+internal class WriteFakeApi : ProtonContactsApi {
     var failWith: Exception? = null
     var lastUpdateId: String? = null
     var lastUpdateRequest: UpdateContactRequest? = null

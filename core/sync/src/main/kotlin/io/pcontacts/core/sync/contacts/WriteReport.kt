@@ -16,7 +16,9 @@ data class WriteReport(
     val failed: Int = 0,
     val quarantined: Int = 0,
     val skippedGrace: Int = 0,
-    val conflicted: Int = 0
+    val conflicted: Int = 0,
+    /** Deletions due but not sent: too many at once, and not confirmed yet ([BulkDeleteGuard]). */
+    val heldDeletes: Int = 0
 ) {
     fun isNoOp(): Boolean = pushed == 0 && failed == 0 && conflicted == 0 && quarantined == 0
 
@@ -28,7 +30,8 @@ data class WriteReport(
         failed = failed + other.failed,
         quarantined = quarantined + other.quarantined,
         skippedGrace = skippedGrace + other.skippedGrace,
-        conflicted = conflicted + other.conflicted
+        conflicted = conflicted + other.conflicted,
+        heldDeletes = heldDeletes + other.heldDeletes
     )
 
     companion object {

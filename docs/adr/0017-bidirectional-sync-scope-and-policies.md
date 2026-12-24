@@ -5,7 +5,7 @@
 
 # ADR-0017: Bidirectional sync — scope and policies
 
-- **Status:** Accepted (amended 2026-09-22 twice, 2026-10-01, 2026-10-07, 2026-10-14 twice, 2026-10-15 three times, 2026-11-17, 2026-12-24 twice — see *Amendments* at the end)
+- **Status:** Accepted (amended 2026-09-22 twice, 2026-10-01, 2026-10-07, 2026-10-14 twice, 2026-10-15 three times, 2026-11-17, 2026-12-24 three times — see *Amendments* at the end)
 - **Date:** 2026-05-24
 - **Deciders:** project owner
 - **Related:** ADR-0006 (MVP read-only), ADR-0007 (client-side decrypt), ADR-0008 (Room mapping), ADR-0009 (secrets storage), ADR-0010 (ContactsContract write strategy), ADR-0014 (modulus pinning), ADR-0018 (at-rest protection of the merge base)
@@ -873,3 +873,38 @@ Validation: `ContactWriteEngineTest` — an unchanged photo is neither
 fitted nor sent while the phone's other fields go; a photo that never
 reached the phone leaves Proton's in the card; a photo changed on the
 phone is sent and one removed there is removed (review of 2026-12-24).
+
+## Amendment (2026-12-24, third): a large batch of deletions waits for the user
+
+Found in the review of 2026-12-24. §6 gives a deletion made on the phone one hour before it is
+sent to Proton, and rejects a confirmation on every deletion (6B) because it trains people to
+confirm without reading. The hour protects only someone who opens the app within it. After it,
+every queued deletion went out, however many there were, with no notification; and a deletion
+on Proton cannot be undone. A contacts app that "cleans up", a mistaken "select all", or any app
+that may write contacts could empty the Proton address book this way.
+
+Decision, on top of §6 and stricter than it:
+
+- **More than 10 deletions due at the same time are held** (`BulkDeleteGuard.LIMIT`). "Due" is
+  past the grace hour and queued after the user's last confirmation. While they are held, none
+  of them is sent; every other change is sent as usual.
+- **The user confirms once, in the app.** The status card says how many deletions wait and
+  offers "Delete on Proton" (the time of the confirmation is stored; every deletion queued up to
+  then goes on the next sync) and "Keep all" (each deletion is cancelled as its own Cancel
+  button does, and the contacts come back on the phone). A single deletion can still be
+  cancelled on its own.
+- **A notification says so**, once per held batch, from the sync run that holds it.
+- Ten deletions or fewer go as before, with no question: 6B stays rejected for ordinary use.
+- A confirmation covers what was queued up to it and nothing later. A sign-out clears it.
+- The delete of a contact that never reached Proton is not a deletion on Proton and is not
+  counted. "Delete anyway" on a conflict (2026-10-01) is one deletion and counts as one.
+
+The limit is a fixed number so that it can be said in one sentence; it is not derived from the
+size of the address book. A small address book deleted whole (ten contacts or fewer) is
+therefore not held; the grace hour is all it has, as before.
+
+Validation: `BulkDeleteHoldTest` (11 held, 10 sent, confirmation releases, a confirmation does
+not cover later deletions, other changes still sent, deletions in grace not counted),
+`SettingsViewModelTest` and `SyncNotifierTest` for the screen and the notification. Not validated
+on a device.
+
