@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import io.pcontacts.app.R
 import io.pcontacts.app.sync.SyncRequests
+import io.pcontacts.core.contactswriter.LinkedContactCandidates
 import io.pcontacts.core.contactswriter.LinkedField
 import io.pcontacts.core.contactswriter.UncarriedKind
 import io.pcontacts.core.contactswriter.key
@@ -48,6 +49,7 @@ class LinkedImportBridge(
     private var loadedContactId: Long = 0L
     private var loadedProtonRawContactId: Long? = null
     private var loadedMovableRawContactId: Long? = null
+    private var loadedUncarried: Set<UncarriedKind> = emptySet()
 
     /** Launcher icons per provider account type, loaded once per bridge; null where there is no app (device-local). */
     private val iconCache = HashMap<String?, Bitmap?>()
@@ -127,6 +129,7 @@ class LinkedImportBridge(
         loadedContactId = contactId
         loadedProtonRawContactId = candidates.protonRawContactId
         loadedMovableRawContactId = candidates.movableRawContactId
+        loadedUncarried = candidates.uncarried.toSet()
         return LinkedImportPreview(
             contactName = contactName(contactId),
             createsNewContact = candidates.protonRawContactId == null,
@@ -172,13 +175,14 @@ class LinkedImportBridge(
      * Moves the previewed orphan `PHONE` contact into the Proton account
      * (ADR-0026) and asks for a sync, which creates it on Proton. The
      * candidates are re-read first: false when the contact changed since
-     * the preview — it gained a Proton copy or its orphan row is gone.
+     * the preview — it gained a Proton copy, its orphan row is gone, or
+     * the move would now lose a detail the preview's warning did not name.
      */
     suspend fun move(): Boolean {
         val account = account() ?: return true
         val candidates = LinkedContactsBootstrap.loadCandidates(context, account, loadedContactId) ?: return false
         val rawContactId = candidates.movableRawContactId
-        if (rawContactId == null || rawContactId != loadedMovableRawContactId) return false
+        if (rawContactId == null || !moveIsAsPreviewed(candidates, loadedMovableRawContactId, loadedUncarried)) return false
         if (!LinkedContactsBootstrap.moveContact(context, account, rawContactId)) return false
         requestSync(account)
         return true
@@ -253,6 +257,18 @@ class LinkedImportBridge(
 }
 
 /** Pure display mapping of a [LinkedField]; kept separate so it is testable without Android. */
+/**
+ * Whether the move the user confirmed is the one previewed: the same orphan row, losing nothing
+ * beyond what the preview's warning named. A detail added in between (an event, a relation, a SIP
+ * address) was not in the warning the user accepted, so the preview is shown again (review
+ * 2026-12-24, L3; ADR-0026).
+ */
+internal fun moveIsAsPreviewed(
+    now: LinkedContactCandidates,
+    previewedRawContactId: Long?,
+    previewedLoss: Set<UncarriedKind>
+): Boolean = now.movableRawContactId == previewedRawContactId && previewedLoss.containsAll(now.uncarried)
+
 internal object LinkedImportFormat {
 
     fun kind(field: LinkedField): LinkedFieldKind = when (field) {

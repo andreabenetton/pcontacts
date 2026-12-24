@@ -244,6 +244,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   now keeps every value apart. The first sync after the update
   fetches every contact once to renew it, and rewrites none that did
   not change (ADR-0008).
+- **"Move to Proton" loses only what its warning named.** If a
+  contact gained an event, a relation or a SIP address between the
+  preview and your confirmation, the move went ahead and lost it
+  without having said so. The move now stops and shows the preview
+  again (ADR-0026).
 
 ### Internal
 

@@ -35,7 +35,7 @@ If a decision changes, do not edit the existing ADR — write a new one that sup
 | [0023](0023-one-way-contact-enrichment-into-proton.md) | One-way contact enrichment — pull linked accounts' fields into Proton | Accepted (amended 2026-09-22, 2026-09-24, 2026-10-15; narrowed by 0026) |
 | [0024](0024-dependency-audit-snapshot-in-the-app.md) | The app ships a build-time dependency audit snapshot; no runtime lookup by default | Accepted (amended 2026-09-22, 2026-10-15) |
 | [0025](0025-opt-in-runtime-advisory-check.md) | Opt-in runtime advisory check of the shipped artifacts against osv.dev | Accepted (amended 2026-12-24) |
-| [0026](0026-move-orphan-phone-contacts-into-proton.md) | Orphan "PHONE" contacts may be moved into the Proton account, on confirmation | Accepted (amended 2026-09-24, 2026-10-01) |
+| [0026](0026-move-orphan-phone-contacts-into-proton.md) | Orphan "PHONE" contacts may be moved into the Proton account, on confirmation | Accepted (amended 2026-09-24, 2026-10-01, 2026-12-24) |
 | [0027](0027-group-membership-write-back.md) | Group membership changed on the phone is pushed to Proton | Accepted (amended 2026-12-24) |
 | [0028](0028-session-first-sign-in-current-client-version.md) | Sign-in opens an unauthenticated session first and identifies as a current Proton client | Accepted (amended 2026-12-24) |
 | [0029](0029-crash-consistency-and-recoverable-sync.md) | Crash consistency — unknown state never authorises a destructive step | Accepted |

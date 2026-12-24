@@ -5,7 +5,7 @@
 
 # ADR-0026: Move orphan "PHONE" contacts into the Proton account
 
-- **Status:** Accepted (amended 2026-09-24 — the import list labels movable contacts; the bulk import moves the lossless ones; 2026-10-01 — validated on the Pixel)
+- **Status:** Accepted (amended 2026-09-24 — the import list labels movable contacts; the bulk import moves the lossless ones; 2026-10-01 — validated on the Pixel; amended 2026-12-24 — the move goes only as previewed)
 - **Date:** 2026-09-24
 - **Deciders:** project owner
 - **Related:** ADR-0010 (ContactsContract write strategy), ADR-0017 (bidirectional sync), ADR-0022 (ContactsProvider authoritative), ADR-0023 (one-way enrichment — narrowed here)
@@ -123,3 +123,14 @@ phones, as the Mechanism section required before release: on the Pixel 9a
 its id stamped back, and its birthday, nickname and website survived the
 pull that rewrote the row from Proton. The Samsung A40 (Android 11) run
 of 2026-09-24 covered the same path.
+
+## Amendment (2026-12-24): the move goes only as the preview warned
+
+The move re-read the contact when the user confirmed and checked that the orphan row was the one
+previewed. It did not check what the move would lose: an event, a relation or a SIP address added
+between the preview and the confirmation was lost without having been named in the warning the
+user accepted (second review of 2.7.0, 2026-12-24).
+
+The move now goes only when what it would lose is within what the preview named. Otherwise the
+preview is shown again, with the notice that the contact changed. The bulk import is unchanged: it
+moves a contact only when the move loses nothing, as read at that moment.
