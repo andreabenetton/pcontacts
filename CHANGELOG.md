@@ -71,6 +71,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   permission revoked, "Sign out" was refused, so the session stayed
   valid and its keys stayed on the phone. It now signs out; Android
   removes the account's contacts when the account goes.
+- **The sign-in screen cannot be captured.** The screens where the
+  password, the second password and the 2FA code are typed are kept out
+  of screenshots, screen recordings, casts and the recent-apps preview.
 
 ### Fixed
 

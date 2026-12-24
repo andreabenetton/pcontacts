@@ -9,6 +9,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -104,6 +105,9 @@ class LoginActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The password, the second password and the 2FA code are typed here: kept out of
+        // screenshots, screen recordings, casts and the recents thumbnail (review 2026-12-24).
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         response = extractAuthenticatorResponse()
         if (hasProtonAccount()) {
             // One account at a time (ADR-0004, 2026-12-24). The view model is not created, so
