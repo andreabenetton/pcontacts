@@ -182,6 +182,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   again.** A parameter value with a quote or a line break (written
   with RFC 6868 carets by some exporters) could be read but not
   written back, so every change to that contact failed for good.
+- **Editing an email, phone or address keeps Proton's ordering.** A
+  change to one entry removed its `PREF=2…n`, the order Proton keeps
+  among the non-primary entries.
 
 ### Internal
 

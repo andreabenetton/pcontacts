@@ -264,7 +264,7 @@ internal class CardPatcher(carrier: List<DecryptedCard>, private val fallbackUid
         patch.modified.forEach { e ->
             allEmails().filter { it.value == e.address }.forEach {
                 setTypes(it, e)
-                it.pref = if (e.isPrimary) 1 else null
+                it.pref = prefAfterEdit(it.pref, e.isPrimary)
             }
         }
         patch.added.forEach { e ->
@@ -284,7 +284,7 @@ internal class CardPatcher(carrier: List<DecryptedCard>, private val fallbackUid
         fun edit(t: Telephone, p: DecryptedPhone) {
             t.types.removeAll { it.value.lowercase() in ANDROID_TEL_TOKENS }
             p.types.forEach { token -> t.types.add(TelephoneType.get(token)) }
-            t.pref = if (p.isPrimary) 1 else null
+            t.pref = prefAfterEdit(t.pref, p.isPrimary)
         }
         fun add(p: DecryptedPhone) {
             val t = Telephone(p.number)
@@ -308,7 +308,7 @@ internal class CardPatcher(carrier: List<DecryptedCard>, private val fallbackUid
         fun edit(addr: Address, a: DecryptedAddress) {
             addr.types.removeAll { it.value.lowercase() in ANDROID_ADR_TOKENS }
             a.types.forEach { token -> addr.types.add(AddressType.get(token)) }
-            addr.pref = if (a.isPrimary) 1 else null
+            addr.pref = prefAfterEdit(addr.pref, a.isPrimary)
         }
         val all = { cards.flatMap { it.vcard.addresses } }
         patch.removed.forEach { a -> all().filter { key(it) == ContactPatch.addressKey(a) }.forEach(::remove) }
@@ -475,3 +475,9 @@ private fun write(vcard: VCard, version: VCardVersion): String {
         text(caret = true)
     }
 }
+
+/**
+ * PREF=1 is the phone's primary flag. Any other value is Proton's order among the rest, which
+ * the phone neither shows nor changes: it stays through an edit (review 2026-12-24).
+ */
+private fun prefAfterEdit(current: Int?, isPrimary: Boolean): Int? = if (isPrimary) 1 else current?.takeIf { it != 1 }

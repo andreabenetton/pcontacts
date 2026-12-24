@@ -116,6 +116,26 @@ class CardPatcherTest {
         assertEquals("\"Mum\"", tel.getParameter("X-NOTE"))
     }
 
+    @Test fun an_edited_entry_keeps_protons_order_mark_unless_it_is_or_was_the_primary() {
+        // Review 2026-12-24: any edit of an entry dropped its PREF=2..n.
+        val ordered = encryptedCard
+            .replace("TEL;TYPE=home:+15550002", "TEL;TYPE=home;PREF=2:+15550002")
+        val cards = carrierWithEncrypted(ordered)
+        val patch = ContactPatch(
+            phones = ContactPatch.ListPatch(
+                modified = listOf(
+                    DecryptedPhone("+15550002", types = listOf("work")),
+                    DecryptedPhone("+15550001", types = listOf("cell"))
+                )
+            )
+        )
+
+        val phones = rendered(patch, cards).getValue(CardType.ENCRYPTED_AND_SIGNED).telephoneNumbers
+
+        assertEquals("the order mark stays", 2, phones.single { it.text == "+15550002" }.pref)
+        assertNull("no longer the primary", phones.single { it.text == "+15550001" }.pref)
+    }
+
     @Test fun birthday_is_replaced_in_its_card_and_anniversary_added_to_the_encrypted_one() {
         val out = rendered(
             ContactPatch(
