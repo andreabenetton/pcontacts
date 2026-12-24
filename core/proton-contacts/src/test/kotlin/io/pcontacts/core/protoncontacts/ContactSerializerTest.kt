@@ -257,6 +257,20 @@ class ContactSerializerTest {
         assertEquals("xmpp:grace", vcard.impps[0].uri.toString())
     }
 
+    @Test fun serialize_escapes_an_im_handle_a_uri_does_not_take_and_skips_a_protocol_that_is_no_scheme() {
+        val contact = contact(
+            fullName = "Grace",
+            imAccounts = listOf(
+                DecryptedIm(handle = "grace hopper", protocol = "skype"),
+                DecryptedIm(handle = "grace", protocol = "My IM")
+            )
+        )
+
+        val vcard = Ezvcard.parse(serializer.serialize(contact)[1].data).first()
+
+        assertEquals("grace hopper", vcard.impps.single().uri.schemeSpecificPart)
+    }
+
     private fun contact(
         fullName: String? = null,
         protonUid: String? = null,

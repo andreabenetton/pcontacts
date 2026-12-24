@@ -30,6 +30,7 @@ import ezvcard.property.Uid
 import ezvcard.property.Url
 import ezvcard.property.VCardProperty
 import java.net.URI
+import java.net.URISyntaxException
 
 /**
  * Applies a [ContactPatch] onto the contact's current cards (ADR-0017
@@ -338,12 +339,7 @@ internal class CardPatcher(carrier: List<DecryptedCard>, private val fallbackUid
         patch.removed.forEach { im -> all().filter { key(it) == ContactPatch.imKey(im) }.forEach(::remove) }
         patch.added.forEach { im ->
             val scheme = im.protocol?.takeIf { it.isNotBlank() } ?: return@forEach
-            val impp = try {
-                Impp(URI("$scheme:${im.handle}"))
-            } catch (_: IllegalArgumentException) {
-                return@forEach
-            }
-            encrypted.vcard.addImpp(impp)
+            imppOf(scheme, im.handle)?.let(encrypted.vcard::addImpp)
         }
     }
 
@@ -428,6 +424,18 @@ internal class CardPatcher(carrier: List<DecryptedCard>, private val fallbackUid
         fun ownTokens(tokens: List<String>, own: Set<String>): Set<String> =
             tokens.map { it.lowercase() }.filter { it in own }.toSet()
     }
+}
+
+/**
+ * The IMPP of [handle] under [scheme]. Characters a URI does not take (a space, `#`, `%`) are
+ * escaped and read back as they were; null when [scheme] is no URI scheme, as a custom label can
+ * be. `URI(String)` threw a checked `URISyntaxException` for either, which nothing caught, so the
+ * change of such a contact never left the phone (review 2026-12-24).
+ */
+internal fun imppOf(scheme: String, handle: String): Impp? = try {
+    Impp(URI(scheme, handle, null))
+} catch (_: URISyntaxException) {
+    null
 }
 
 /** A pinned key or a sending preference of an email address. */

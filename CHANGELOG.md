@@ -44,6 +44,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sync failed, and so did every sync after it. The step is now done in
   parts. The lists of unverified and unsigned contacts had the same
   limit and came up empty beyond it; they are read in parts too.
+- **An instant-messaging address with a space no longer blocks the
+  contact's changes.** A handle with a space, `#` or `%`, or a service
+  with a custom name, made the upload of every change to that contact
+  fail. Such a handle is now sent escaped and reads back as it was; an
+  address whose service name cannot be written is left out and the rest
+  of the change goes through.
 
 ## [2.7.0] - 2026-12-24
 

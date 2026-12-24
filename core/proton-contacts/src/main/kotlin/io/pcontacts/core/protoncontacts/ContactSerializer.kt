@@ -27,7 +27,6 @@ import io.pcontacts.core.logging.Logger
 import io.pcontacts.core.logging.NoOpSink
 import io.pcontacts.core.logging.RedactingLogger
 import io.pcontacts.core.proton.api.contacts.ContactCardDto
-import java.net.URI
 import java.util.UUID
 
 /**
@@ -214,12 +213,9 @@ class ContactSerializer(
     private fun buildImpp(im: DecryptedIm): Impp? {
         val scheme = im.protocol?.takeIf { it.isNotBlank() } ?: return null
         val handle = im.handle.takeIf { it.isNotBlank() } ?: return null
-        return try {
-            Impp(URI("$scheme:$handle"))
-        } catch (_: Exception) {
-            logger.warn { "skipping malformed IMPP URI scheme=$scheme" }
-            null
-        }
+        val impp = imppOf(scheme, handle)
+        if (impp == null) logger.warn { "skipping IMPP: its protocol is no URI scheme" }
+        return impp
     }
 
     /** With its media type when known, as Proton's client writes it (ADR-0017, 2026-10-15). */

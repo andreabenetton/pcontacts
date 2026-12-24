@@ -541,6 +541,43 @@ class CardPatcherTest {
         assertEquals(setOf("item1", "item2"), out.getValue(CardType.SIGNED).keys.map { it.group }.toSet())
     }
 
+    @Test fun an_im_handle_a_uri_does_not_take_is_escaped_and_reads_back_as_it_was() {
+        // Review 2026-12-24: `URI("skype:john doe")` threw a checked exception nothing caught,
+        // so no change of a contact with such a handle ever left the phone.
+        for (handle in listOf("john doe", "room#1", "50%off")) {
+            val added = DecryptedIm(handle = handle, protocol = "skype")
+            val out = rendered(ContactPatch(imAccounts = ContactPatch.ListPatch(added = listOf(added))))
+
+            val uri = out.getValue(CardType.ENCRYPTED_AND_SIGNED).impps.single().uri
+            assertEquals("skype", uri.scheme)
+            assertEquals(handle, uri.schemeSpecificPart)
+        }
+    }
+
+    @Test fun an_im_whose_protocol_is_no_uri_scheme_is_left_out_and_the_rest_of_the_change_goes_through() {
+        val out = rendered(
+            ContactPatch(
+                notes = ContactPatch.Change(listOf("Keep me", "New note")),
+                imAccounts = ContactPatch.ListPatch(added = listOf(DecryptedIm(handle = "ali", protocol = "My IM")))
+            )
+        )
+
+        val enc = out.getValue(CardType.ENCRYPTED_AND_SIGNED)
+        assertTrue(enc.impps.isEmpty())
+        assertEquals(listOf("Keep me", "New note"), enc.notes.map { it.value })
+    }
+
+    @Test fun an_escaped_im_handle_is_found_again_when_it_is_removed() {
+        val im = DecryptedIm(handle = "john doe", protocol = "skype")
+        val patcher = CardPatcher(carrier(), fallbackUid = "urn:uuid:fallback")
+        patcher.apply(ContactPatch(imAccounts = ContactPatch.ListPatch(added = listOf(im))))
+        val withIm = patcher.render().map { (type, text) -> DecryptedCard(type, text, verified = true) }
+
+        val out = rendered(ContactPatch(imAccounts = ContactPatch.ListPatch(removed = listOf(im))), withIm)
+
+        assertTrue(out.getValue(CardType.ENCRYPTED_AND_SIGNED).impps.isEmpty())
+    }
+
     @Test fun shape_names_types_groups_and_parameters_but_no_values() {
         val shape = CardShape.of(CardType.SIGNED, signedCard)
         assertTrue(shape, shape.startsWith("SIGNED[") && shape.contains("item1.EMAIL;PREF") && shape.contains("UID"))
