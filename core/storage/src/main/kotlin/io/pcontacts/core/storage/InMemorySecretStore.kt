@@ -33,6 +33,12 @@ class InMemorySecretStore : SecretStore {
         this.refreshToken = refreshToken
     }
 
+    override fun rotateTokens(uid: String, accessToken: String, refreshToken: String): Boolean {
+        if (this.uid != uid) return false
+        setTokens(accessToken, refreshToken)
+        return true
+    }
+
     override fun keyPassword(): ByteArray? = keyPassword?.copyOf()
     override fun setKeyPassword(value: ByteArray?) {
         // Zero the previous bytes before overwriting the reference.

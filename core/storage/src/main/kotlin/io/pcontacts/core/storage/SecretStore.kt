@@ -22,6 +22,8 @@ package io.pcontacts.core.storage
  *     It throws when either step fails so the caller never reports a
  *     sign-out that did not happen.
  */
+// One accessor pair per secret: the count is the number of secrets, not of concerns.
+@Suppress("TooManyFunctions")
 interface SecretStore {
 
     fun uid(): String?
@@ -39,6 +41,13 @@ interface SecretStore {
      * refresh token from another rotation.
      */
     fun setTokens(accessToken: String?, refreshToken: String?)
+
+    /**
+     * Stores a token pair rotated for the session [uid], unless that session is no longer the
+     * stored one: the user signed out, or signed in again, while the refresh was on its way.
+     * Then nothing is written, so a wipe stays a wipe. Returns whether the pair was stored.
+     */
+    fun rotateTokens(uid: String, accessToken: String, refreshToken: String): Boolean
 
     /** Returns the unwrapped keyPassword bytes, or null if not stored. */
     fun keyPassword(): ByteArray?

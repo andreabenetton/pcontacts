@@ -43,6 +43,26 @@ class EncryptedSecretStoreTest {
 
     private fun store(cipher: SecretCipher = this.cipher) = EncryptedSecretStore(prefs, cipher, logger)
 
+    @Test fun tokens_rotated_for_a_session_that_was_signed_out_meanwhile_are_not_written_back() {
+        // Review 2026-12-24: a refresh on its way during sign-out wrote its tokens after the wipe.
+        val s = store()
+        s.setUid("uid-1")
+        s.setTokens("access", "refresh")
+
+        assertTrue(s.rotateTokens("uid-1", "access-2", "refresh-2"))
+        assertEquals("access-2", s.accessToken())
+
+        s.logout()
+        cipher.deleted = false
+        assertFalse(s.rotateTokens("uid-1", "access-3", "refresh-3"))
+        assertNull(s.accessToken())
+        assertNull(s.refreshToken())
+
+        s.setUid("uid-2")
+        assertFalse("another sign-in's session", s.rotateTokens("uid-1", "access-3", "refresh-3"))
+        assertNull(s.accessToken())
+    }
+
     @Test fun a_sealed_value_moved_to_another_entry_does_not_open_there() {
         // Review 2026-12-24: the key password's ciphertext, copied over the verification
         // token's, opened there and would have gone to Proton in a header.

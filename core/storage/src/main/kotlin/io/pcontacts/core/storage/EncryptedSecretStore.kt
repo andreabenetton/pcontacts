@@ -47,12 +47,23 @@ class EncryptedSecretStore internal constructor(
     override fun refreshToken(): String? = readString(KEY_REFRESH_TOKEN)
     override fun setRefreshToken(value: String?) = write(KEY_REFRESH_TOKEN, value?.encodeToByteArray())
 
-    override fun setTokens(accessToken: String?, refreshToken: String?) {
+    override fun setTokens(accessToken: String?, refreshToken: String?) = synchronized(WRITES) {
         val editor = prefs.edit()
         editor.put(KEY_ACCESS_TOKEN, accessToken?.encodeToByteArray())
         editor.put(KEY_REFRESH_TOKEN, refreshToken?.encodeToByteArray())
         if (!editor.commit()) throw SecretStoreWriteException(KEY_ACCESS_TOKEN)
     }
+
+    /** The check and the write hold [WRITES], as every other write does: no wipe or sign-in comes between them. */
+    override fun rotateTokens(uid: String, accessToken: String, refreshToken: String): Boolean =
+        synchronized(WRITES) {
+            if (uid() != uid) {
+                logger.warn { "rotated tokens dropped: their session is no longer the stored one" }
+                return false
+            }
+            setTokens(accessToken, refreshToken)
+            true
+        }
 
     override fun keyPassword(): ByteArray? = read(KEY_PASSWORD)
     override fun setKeyPassword(value: ByteArray?) = write(KEY_PASSWORD, value)
@@ -64,7 +75,7 @@ class EncryptedSecretStore internal constructor(
     override fun setHumanVerificationTokenType(value: String?) = write(KEY_HV_TOKEN_TYPE, value?.encodeToByteArray())
 
     /** Values first, then the key: a Keystore failure after the commit still leaves nothing readable. */
-    override fun logout() {
+    override fun logout() = synchronized(WRITES) {
         if (!prefs.edit().clear().commit()) throw SecretStoreWriteException("logout")
         cipher.delete()
     }
@@ -102,7 +113,7 @@ class EncryptedSecretStore internal constructor(
             }
         }
 
-    private fun write(key: String, value: ByteArray?) {
+    private fun write(key: String, value: ByteArray?) = synchronized(WRITES) {
         val editor = prefs.edit()
         editor.put(key, value)
         if (!editor.commit()) throw SecretStoreWriteException(key)
@@ -117,6 +128,9 @@ class EncryptedSecretStore internal constructor(
     }
 
     companion object {
+        /** One lock for every instance: each caller builds its own store over the same file. */
+        private val WRITES = Any()
+
         internal const val FILE_NAME: String = "pcontacts_auth_v2"
         private const val KEY_UID: String = "uid"
         private const val KEY_ACCESS_TOKEN: String = "access_token"
