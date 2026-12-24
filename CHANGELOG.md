@@ -178,6 +178,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the next download recorded it, the second change was not noticed and
   the download restored the first one. The app now remembers what it
   sent.
+- **A contact whose card holds a quoted parameter can be updated
+  again.** A parameter value with a quote or a line break (written
+  with RFC 6868 carets by some exporters) could be read but not
+  written back, so every change to that contact failed for good.
 
 ### Internal
 

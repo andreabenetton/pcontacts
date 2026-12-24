@@ -142,8 +142,7 @@ internal class CardPatcher(carrier: List<DecryptedCard>, private val fallbackUid
     fun render(): List<Pair<CardType, String>> = cards
         .filter { it.type == CardType.SIGNED || it.vcard.properties.any { p -> p !is ProductId } }
         .map { card ->
-            val version = card.vcard.version ?: VCardVersion.V4_0
-            card.type to Ezvcard.write(card.vcard).version(version).versionStrict(false).prodId(false).go().trimEnd()
+            card.type to write(card.vcard, card.vcard.version ?: VCardVersion.V4_0)
         }
 
     // ---- scalars --------------------------------------------------------
@@ -459,3 +458,20 @@ internal fun canonicalImScheme(scheme: String?): String? = when (val lower = sch
 /** A pinned key or a sending preference of an email address. */
 private fun VCardProperty.isKeyField(): Boolean =
     this is Key || (this is RawProperty && propertyName.startsWith("X-PM-", ignoreCase = true))
+
+/**
+ * A parameter value holding a quote or a line break can only be written caret-encoded
+ * (RFC 6868), and that is how it arrived: the reader decoded it. Without the second attempt
+ * the write threw and the contact could never be updated again (review 2026-12-24). Every
+ * card that wrote before is written exactly as before. [U] that Proton's clients decode
+ * carets; the card held them when it came from Proton.
+ */
+private fun write(vcard: VCard, version: VCardVersion): String {
+    fun text(caret: Boolean) =
+        Ezvcard.write(vcard).version(version).versionStrict(false).prodId(false).caretEncoding(caret).go().trimEnd()
+    return try {
+        text(caret = false)
+    } catch (_: IllegalArgumentException) {
+        text(caret = true)
+    }
+}

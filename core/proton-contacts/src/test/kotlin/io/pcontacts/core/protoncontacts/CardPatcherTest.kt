@@ -64,6 +64,10 @@ class CardPatcherTest {
         DecryptedCard(CardType.CLEAR_TEXT, clearCard, verified = true)
     )
 
+    private fun carrierWithEncrypted(text: String) = carrier().map {
+        if (it.originalType == CardType.ENCRYPTED_AND_SIGNED) it.copy(plaintext = text) else it
+    }
+
     private fun rendered(patch: ContactPatch, cards: List<DecryptedCard> = carrier()): Map<CardType, VCard> {
         val patcher = CardPatcher(cards, fallbackUid = "urn:uuid:fallback")
         patcher.apply(patch)
@@ -96,6 +100,20 @@ class CardPatcherTest {
         assertEquals("image/jpeg", enc.photos[0].contentType.mediaType)
 
         assertEquals(listOf("Family", "Work"), out.getValue(CardType.CLEAR_TEXT).categories.values)
+    }
+
+    @Test fun a_card_with_a_caret_encoded_parameter_is_written_back_caret_encoded() {
+        // Review 2026-12-24: the decoded quote could not be written, so the contact could never be updated.
+        val quoted = encryptedCard.replace("TEL;TYPE=home:+15550002", "TEL;TYPE=home;X-NOTE=^'Mum^':+15550002")
+        val cards = carrierWithEncrypted(quoted)
+        val patcher = CardPatcher(cards, fallbackUid = "urn:uuid:fallback")
+        patcher.apply(ContactPatch(notes = ContactPatch.Change(listOf("Keep me", "New note"))))
+
+        val text = patcher.render().single { it.first == CardType.ENCRYPTED_AND_SIGNED }.second
+
+        assertTrue(text, text.contains("X-NOTE=^'Mum^'"))
+        val tel = Ezvcard.parse(text).first().telephoneNumbers[1]
+        assertEquals("\"Mum\"", tel.getParameter("X-NOTE"))
     }
 
     @Test fun birthday_is_replaced_in_its_card_and_anniversary_added_to_the_encrypted_one() {
