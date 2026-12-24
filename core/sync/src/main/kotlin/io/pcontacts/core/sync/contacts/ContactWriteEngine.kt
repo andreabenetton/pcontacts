@@ -324,7 +324,9 @@ class ContactWriteEngine(
         }
 
         val now = clock()
-        val held = BulkDeleteGuard.held(survivors, now, bulkDeleteApprovedAt()).mapTo(HashSet()) { it.id }
+        // Counted over every queued deletion, as the Settings card counts them: one waiting for a retry counts too.
+        val held = BulkDeleteGuard.held(outboxDao.listPendingDeletes(), now, bulkDeleteApprovedAt())
+            .mapTo(HashSet()) { it.id }
         if (held.isNotEmpty()) logger.warn { "push: ${held.size} deletions held until confirmed in the app" }
         val sending = survivors.count { it.id !in held && !(it.opType == OutboxEntity.OpType.DELETE && inGrace(it, now)) }
         if (sending > 0) onProgress(SyncPhase.SENDING, 0, sending)

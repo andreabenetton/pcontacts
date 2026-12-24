@@ -99,6 +99,17 @@ class BulkDeleteHoldTest {
         assertTrue(outbox.entries.values.none { it.protonContactId == unsent.protonContactId })
     }
 
+    @Test fun deletions_waiting_for_a_retry_count_toward_the_batch() = runTest {
+        val api = WriteFakeApi()
+        val retrying = Array(5) { delete(it + 20).copy(attempts = 1, nextAttemptAt = afterGrace + 60_000) }
+        val outbox = outboxOf(*Array(6) { delete(it + 1) }, *retrying)
+
+        val report = push(outbox, api)
+
+        assertEquals(11, report.heldDeletes)
+        assertNull("the six that are ready are not sent on their own", api.lastDeleteRequest)
+    }
+
     @Test fun deletions_still_in_their_grace_hour_do_not_count() {
         val due = List(10) { delete(it + 1) }
         val fresh = List(5) { delete(it + 20, createdAt = afterGrace - 5) }
