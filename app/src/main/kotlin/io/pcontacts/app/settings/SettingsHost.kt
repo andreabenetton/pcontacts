@@ -177,7 +177,7 @@ class SettingsHost(
         val result = logoutHelper.signOut(account)
         val criticalErrors = result.errors.filter { it != LogoutOrchestrator.LOGOUT_ERR_REVOKE }
         return if (criticalErrors.isEmpty()) {
-            SettingsActionResult.Success(message = "Signed out (${result.contactsDeleted} contacts removed).")
+            SettingsActionResult.Success()
         } else {
             SettingsActionResult.Failure(reason = criticalErrors.joinToString())
         }
