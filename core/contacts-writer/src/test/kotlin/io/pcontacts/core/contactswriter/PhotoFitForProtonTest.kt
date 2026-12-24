@@ -59,6 +59,19 @@ class PhotoFitForProtonTest {
         assertSame(small, PhotoDownscaler.fitForProton(small))
     }
 
+    @Test fun an_image_larger_than_the_bound_is_sampled_down_while_it_is_decoded() {
+        // Review 2026-12-24: a server photo was decoded at whatever size its header declared.
+        val bytes = image(1000, 500, Bitmap.CompressFormat.PNG)
+
+        val sampled = PhotoDownscaler.decodeBounded(bytes, maxDimension = 300)!!
+        assertEquals(250 to 125, sampled.width to sampled.height)
+
+        val whole = PhotoDownscaler.decodeBounded(bytes, maxDimension = 1000)!!
+        assertEquals(1000 to 500, whole.width to whole.height)
+
+        assertNull(PhotoDownscaler.decodeBounded(byteArrayOf(1, 2, 3, 4)))
+    }
+
     @Test fun bytes_that_are_no_image_give_no_photo() {
         assertNull(PhotoDownscaler.fitForProton(byteArrayOf(1, 2, 3, 4)))
     }

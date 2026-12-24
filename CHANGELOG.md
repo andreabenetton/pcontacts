@@ -83,6 +83,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A check started with "Check now" carried on after the switch went
   off, and put its result and a notification back. It now stops before
   its next request and keeps nothing (ADR-0025).
+- **A contact photo cannot exhaust memory.** A photo from Proton was
+  decoded at whatever size its header declared, so a small crafted
+  file could ask for a bitmap of gigabytes and end the sync. Photos
+  are now decoded at no more than 2048 px, and one that still does not
+  fit is skipped.
 
 ### Fixed
 

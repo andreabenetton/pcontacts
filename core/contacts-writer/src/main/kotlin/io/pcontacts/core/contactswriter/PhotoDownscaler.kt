@@ -48,11 +48,35 @@ object PhotoDownscaler {
         if (bytes.isEmpty()) return null
         if (bytes.size <= MAX_INLINE_PHOTO_BYTES) return bytes
 
-        val original = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        val original = decodeBounded(bytes) ?: return null
         return try {
             tryFit(original)
         } finally {
             if (!original.isRecycled) original.recycle()
+        }
+    }
+
+    /** The longest side a photo is decoded at; no screen shows a contact photo larger. */
+    private const val MAX_DECODE_DIMENSION = 2048
+
+    /**
+     * Decodes [bytes] at no more than [maxDimension] px on the longest side, or null when they
+     * are no image. The size is read from the header first and the decoder samples a larger
+     * image down as it reads: a photo from the server is untrusted, and a file of a few
+     * kilobytes can declare a bitmap of gigabytes (review 2026-12-24). An image that still does
+     * not fit in memory gives no photo instead of ending the sync.
+     */
+    internal fun decodeBounded(bytes: ByteArray, maxDimension: Int = MAX_DECODE_DIMENSION): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxDimension) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        return try {
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        } catch (_: OutOfMemoryError) {
+            null
         }
     }
 
@@ -73,7 +97,7 @@ object PhotoDownscaler {
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         val small = bounds.outWidth <= PROTON_PHOTO_SIZE && bounds.outHeight <= PROTON_PHOTO_SIZE
         if (small && bounds.outMimeType == "image/jpeg") return bytes
-        val original = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        val original = decodeBounded(bytes) ?: return null
         val fitted = fit(original)
         return ByteArrayOutputStream().use { out ->
             fitted.compress(Bitmap.CompressFormat.JPEG, FULL_QUALITY, out)
