@@ -258,11 +258,11 @@ object ContactsContractOps {
             ops += newEmailInsertWithBackRef(dataUri, rawIdx, address, type, isPrimary = idx == 0)
             ops += newSendViaProtonMailInsertWithBackRef(dataUri, rawIdx, address)
         }
-        val phonePrimaryIdx = resolvePrimaryPhoneIndex(row.phones)
+        val phonePrimaryIdx = row.phones.indexOfFirst { it.isPrimary }
         row.phones.forEachIndexed { idx, phone ->
             ops += newPhoneInsertWithBackRef(dataUri, rawIdx, phone, isPrimary = idx == phonePrimaryIdx)
         }
-        val addressPrimaryIdx = resolvePrimaryAddressIndex(row.addresses)
+        val addressPrimaryIdx = row.addresses.indexOfFirst { it.isPrimary }
         row.addresses.forEachIndexed { idx, addr ->
             ops += newPostalInsertWithBackRef(dataUri, rawIdx, addr, isPrimary = idx == addressPrimaryIdx)
         }
@@ -293,11 +293,11 @@ object ContactsContractOps {
             ops += newEmailInsertForExisting(dataUri, rawContactId, address, type, isPrimary = idx == 0)
             ops += newSendViaProtonMailInsertForExisting(dataUri, rawContactId, address)
         }
-        val phonePrimaryIdx = resolvePrimaryPhoneIndex(row.phones)
+        val phonePrimaryIdx = row.phones.indexOfFirst { it.isPrimary }
         row.phones.forEachIndexed { idx, phone ->
             ops += newPhoneInsertForExisting(dataUri, rawContactId, phone, isPrimary = idx == phonePrimaryIdx)
         }
-        val addressPrimaryIdx = resolvePrimaryAddressIndex(row.addresses)
+        val addressPrimaryIdx = row.addresses.indexOfFirst { it.isPrimary }
         row.addresses.forEachIndexed { idx, addr ->
             ops += newPostalInsertForExisting(dataUri, rawContactId, addr, isPrimary = idx == addressPrimaryIdx)
         }
@@ -320,16 +320,6 @@ object ContactsContractOps {
             row.notes.size + row.imAccounts.size + row.groupRowIds.size + extraFieldValues(row).size +
             (if (row.organization != null) 1 else 0) +
             (if (row.photo != null) 1 else 0)
-
-    private fun resolvePrimaryPhoneIndex(phones: List<PhoneEntry>): Int {
-        val explicit = phones.indexOfFirst { it.isPrimary }
-        return if (explicit >= 0) explicit else 0
-    }
-
-    private fun resolvePrimaryAddressIndex(addresses: List<PostalAddress>): Int {
-        val explicit = addresses.indexOfFirst { it.isPrimary }
-        return if (explicit >= 0) explicit else 0
-    }
 
     // ---- StructuredName ----
 
@@ -397,7 +387,6 @@ object ContactsContractOps {
             .apply {
                 if (isPrimary) {
                     withValue(Email.IS_PRIMARY, 1)
-                    withValue(Email.IS_SUPER_PRIMARY, 1)
                 }
             }
             .build()
@@ -417,7 +406,6 @@ object ContactsContractOps {
             .apply {
                 if (isPrimary) {
                     withValue(Email.IS_PRIMARY, 1)
-                    withValue(Email.IS_SUPER_PRIMARY, 1)
                 }
             }
             .build()
@@ -473,7 +461,6 @@ object ContactsContractOps {
             .apply {
                 if (isPrimary) {
                     withValue(Phone.IS_PRIMARY, 1)
-                    withValue(Phone.IS_SUPER_PRIMARY, 1)
                 }
             }
             .build()
@@ -492,7 +479,6 @@ object ContactsContractOps {
             .apply {
                 if (isPrimary) {
                     withValue(Phone.IS_PRIMARY, 1)
-                    withValue(Phone.IS_SUPER_PRIMARY, 1)
                 }
             }
             .build()
@@ -548,7 +534,6 @@ object ContactsContractOps {
             ?.let { builder.withValue(StructuredPostal.COUNTRY, it) }
         if (isPrimary) {
             builder.withValue(StructuredPostal.IS_PRIMARY, 1)
-            builder.withValue(StructuredPostal.IS_SUPER_PRIMARY, 1)
         }
     }
 

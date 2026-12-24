@@ -20,12 +20,13 @@ package io.pcontacts.core.contactswriter
  *   - `structuredName` populates the per-piece columns (GIVEN/FAMILY/
  *     MIDDLE/PREFIX/SUFFIX) on the same Data row when non-null.
  *   - `emails` order is significant: position 0 is the "primary"
- *     (IS_PRIMARY + IS_SUPER_PRIMARY). `emailTypes` holds the type of
- *     an address that is home or work; any other is OTHER (ADR-0023,
- *     2026-10-15).
- *   - `phones` may flag a primary explicitly via PhoneEntry.isPrimary;
- *     otherwise position 0 wins.
- *   - `addresses` likewise (position 0 OR explicit isPrimary).
+ *     (IS_PRIMARY). `emailTypes` holds the type of an address that is
+ *     home or work; any other is OTHER (ADR-0023, 2026-10-15).
+ *   - `phones`: the one flagged PhoneEntry.isPrimary is IS_PRIMARY;
+ *     with none flagged, none is (ADR-0010, 2026-12-24).
+ *   - `addresses` likewise.
+ *   - IS_SUPER_PRIMARY, the default of the aggregated contact, is the
+ *     user's and is never written (ADR-0010, 2026-12-24).
  *   - `organization`: one ContactsContract.Organization Data row per
  *     contact (multi-org is rare and not yet modelled).
  *   - `notes`: one Note Data row per entry.

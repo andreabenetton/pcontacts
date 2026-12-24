@@ -8,6 +8,8 @@ import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Email
 import android.provider.ContactsContract.CommonDataKinds.Event
 import android.provider.ContactsContract.CommonDataKinds.Nickname
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.CommonDataKinds.StructuredPostal
 import android.provider.ContactsContract.CommonDataKinds.Website
 import android.provider.ContactsContract.RawContacts
 import org.junit.Assert.assertEquals
@@ -534,5 +536,58 @@ class ContactsContractOpsTest {
         // 1 RawContacts + 1 Phone = 2. No StructuredName (no name),
         // no chip (no email).
         assertEquals(2, ops.size)
+    }
+
+    /** The Data rows an update writes, by MIME type. An update names its raw contact: no back reference to resolve. */
+    private fun writtenByMime(row: ContactRow) =
+        ContactsContractOps.build(account, RawContactOpIntent.UpdateContact(rawContactId = 100L, row = row), 0)
+            .filter { it.isInsert }
+            .map { it.resolveValueBackReferences(emptyArray(), 0)!! }
+            .groupBy { it.getAsString(ContactsContract.Data.MIMETYPE) }
+
+    @Test fun phones_and_addresses_nobody_marked_primary_are_not_written_as_primary() {
+        // Review 2026-12-24: the first of each was written as primary, read back as the user's
+        // choice, and sent to Proton as PREF=1 with the next edit.
+        val written = writtenByMime(
+            ContactRow(
+                sourceId = "c1",
+                displayName = "Alice",
+                emails = emptyList(),
+                phones = listOf(
+                    PhoneEntry("+1 555 0100", PhoneType.HOME),
+                    PhoneEntry("+1 555 0101", PhoneType.MOBILE)
+                ),
+                addresses = listOf(PostalAddress(city = "Milano"), PostalAddress(city = "Roma"))
+            )
+        )
+
+        assertTrue(written.getValue(Phone.CONTENT_ITEM_TYPE).none { it.containsKey(Phone.IS_PRIMARY) })
+        val addresses = written.getValue(StructuredPostal.CONTENT_ITEM_TYPE)
+        assertTrue(addresses.none { it.containsKey(StructuredPostal.IS_PRIMARY) })
+    }
+
+    @Test fun the_one_marked_primary_is_written_as_primary_and_none_as_the_default() {
+        // The default of the aggregated contact is the user's: a rewrite took it from the row of
+        // another account each time (review 2026-12-24).
+        val written = writtenByMime(
+            ContactRow(
+                sourceId = "c1",
+                displayName = "Alice",
+                emails = listOf("alice@proton.me", "alice@work.example"),
+                phones = listOf(
+                    PhoneEntry("+1 555 0100", PhoneType.HOME),
+                    PhoneEntry("+1 555 0101", PhoneType.MOBILE, isPrimary = true)
+                ),
+                addresses = listOf(PostalAddress(city = "Milano", isPrimary = true))
+            )
+        )
+
+        val phones = written.getValue(Phone.CONTENT_ITEM_TYPE)
+        assertEquals(listOf(null, 1), phones.map { it.getAsInteger(Phone.IS_PRIMARY) })
+        val emails = written.getValue(Email.CONTENT_ITEM_TYPE)
+        assertEquals(listOf(1, null), emails.map { it.getAsInteger(Email.IS_PRIMARY) })
+        val address = written.getValue(StructuredPostal.CONTENT_ITEM_TYPE).single()
+        assertEquals(1, address.getAsInteger(StructuredPostal.IS_PRIMARY))
+        assertTrue(written.values.flatten().none { it.containsKey(ContactsContract.Data.IS_SUPER_PRIMARY) })
     }
 }

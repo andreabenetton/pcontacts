@@ -110,6 +110,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An instant-messaging account that Proton stores under another name for
   its protocol (`ymsgr` for Yahoo, `XMPP` in capitals) can be deleted on
   the phone; it used to come back on the next sync.
+- pcontacts no longer takes over a contact's default number, email or
+  address. Each time a contact changed on Proton, its row was written as
+  the default again, replacing a default chosen on another account's copy
+  of that person. The default is now left to you; Proton's own "preferred"
+  mark is still kept on the Proton row.
+- The first phone number and address of a contact are no longer marked
+  as preferred on Proton by an unrelated edit made on the phone.
 
 ### Internal
 

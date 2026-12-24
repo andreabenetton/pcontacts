@@ -1,6 +1,6 @@
 # ADR-0010: ContactsContract write strategy — delete-and-reinsert child rows
 
-- **Status:** Accepted (amended 2026-11-17 — an update asserts the row is still clean; a batch is bounded in bytes)
+- **Status:** Accepted (amended 2026-11-17 — an update asserts the row is still clean; a batch is bounded in bytes; 2026-11-18; 2026-12-24 — no implicit primary, the default is the user's)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 - **Related:** ADR-0004, ADR-0008
@@ -109,7 +109,7 @@ Writer module shipped end-to-end:
 Data row coverage in `ContactRow` (and emitted by `ContactsContractOps`):
 
 - StructuredName: DISPLAY_NAME + per-piece columns (GIVEN, FAMILY, MIDDLE, PREFIX, SUFFIX).
-- Email: one row per address; position 0 marked IS_PRIMARY + IS_SUPER_PRIMARY.
+- Email: one row per address; position 0 marked IS_PRIMARY + IS_SUPER_PRIMARY. (Since 2026-12-24: IS_PRIMARY only; see the amendment.)
 - Phone: one row per number with PhoneType enum → Phone.TYPE_* via `PhoneTypeMapper`.
 - StructuredPostal: one row per address with all 7 RFC 6350 components; PostalAddressType enum → StructuredPostal.TYPE_*.
 - Organization: company + department + title.
@@ -218,3 +218,32 @@ apart, only the contact over the budget marked so);
 2026-11-18: a contact with a 2 MB note between two others is left out
 and the two are written. `[U]` Whether Proton accepts a contact that
 large is not known; none has been seen (review of 2026-11-18).
+
+## Amendment (2026-12-24): no implicit primary, and the default is the user's
+
+Found in the review of 2026-12-24, two effects of how rows were flagged:
+
+- The first phone and the first address were written `IS_PRIMARY` when Proton marked none
+  (`PREF`). Read back, that flag is indistinguishable from the user's own choice, so the next
+  edit of the contact sent `PREF=1` to Proton for a value nobody had preferred.
+- Every primary row was also written `IS_SUPER_PRIMARY`, the default of the *aggregated* contact.
+  The provider keeps one default per kind across all raw contacts of a person, so each rewrite of
+  our row took the default from a row of another account, where the user had set it.
+
+Decision:
+
+- A phone or address is `IS_PRIMARY` only when Proton's card marks it `PREF=1`. With none
+  marked, none is written primary. Emails keep position 0 as primary: the email list is
+  already put in Proton's own order, primary first (`EmailPageReducer`, `[V]` there).
+- `IS_SUPER_PRIMARY` is never written. Like starred and ringtone (§Decision), the default is
+  state the user owns on the aggregated contact.
+
+Consequences: a default the user set on *our* row is not asserted again by a later rewrite of
+that contact (delete-and-reinsert drops it); Android then asks which number to use. That is the
+safer of the two failures. Rows written before this change keep their flags until their contact
+is next rewritten.
+
+Validation: `ContactsContractOpsTest` (none marked, none primary; the marked one is primary; no
+row carries `IS_SUPER_PRIMARY`). The provider's handling of the default across accounts is
+`[A]`, recalled from AOSP `ContactsProvider2`, not tested on a device.
+
