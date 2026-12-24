@@ -83,22 +83,28 @@ object AuthBootstrap {
      *
      * Hydrates the session from persisted tokens so the /auth DELETE
      * carries x-pm-uid + Authorization.
+     *
+     * [provider] is null when the app has lost Contacts access. The sign-out
+     * still runs (review 2026-12-24: it was refused, so someone who had
+     * revoked the permission could not end the session or wipe the secrets);
+     * the contacts are then left to Android, which deletes the rows of an
+     * account when the account is removed.
      */
     fun createLogoutOrchestrator(
         context: Context,
-        provider: ContentProviderClient,
+        provider: ContentProviderClient?,
         removeAndroidAccount: suspend (Account) -> Boolean
     ): LogoutOrchestrator {
         val appContext = context.applicationContext
         val secretStore = EncryptedSecretStore.create(appContext)
         val refreshConfig = storedRefreshConfig(secretStore, storedSession(secretStore))
-        val applier = BatchApplier(provider)
+        val applier = provider?.let(::BatchApplier)
         return logoutOrchestrator(
             appContext,
             secretStore,
             refreshConfig,
             deleteAllContactsFor = { account ->
-                withContext(Dispatchers.IO) { applier.deleteAllForAccount(account) }
+                if (applier == null) 0 else withContext(Dispatchers.IO) { applier.deleteAllForAccount(account) }
             },
             removeAndroidAccount = removeAndroidAccount
         )
