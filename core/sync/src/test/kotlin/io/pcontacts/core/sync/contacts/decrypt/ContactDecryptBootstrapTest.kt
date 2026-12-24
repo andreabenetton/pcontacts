@@ -179,6 +179,9 @@ class ContactDecryptBootstrapTest {
         val line = lines.single { it.contains("did not open") }
         assertTrue(line, line.contains("s2k usage"))
         assertFalse(line, line.contains("P4ss-Z73"))
+        // Review 2026-12-24 (L1): the key is named by a tag, not by its Proton id.
+        assertTrue(line, line.contains("keyTag=${"key-1".hashCode()}"))
+        assertFalse(line, line.contains("key-1"))
     }
 
     @Test fun the_unlock_line_names_the_user_key_kind_and_how_many_keys_a_card_is_encrypted_to() = runTest {

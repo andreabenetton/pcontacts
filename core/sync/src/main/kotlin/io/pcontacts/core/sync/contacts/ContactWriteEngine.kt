@@ -152,7 +152,10 @@ class ContactWriteEngine(
         var enqueued = 0
         for (dc in dirty) {
             val result = enqueueChange(dc)
-            logger.info { "detectChanges: rawId=${dc.rawContactId} sourceId=${dc.sourceId} deleted=${dc.isDeleted} result=$result" }
+            logger.info {
+                "detectChanges: rawId=${dc.rawContactId} idTag=${dc.sourceId?.hashCode()} " +
+                    "deleted=${dc.isDeleted} result=$result"
+            }
             when (result) {
                 EnqueueResult.ENQUEUED -> {
                     enqueued++

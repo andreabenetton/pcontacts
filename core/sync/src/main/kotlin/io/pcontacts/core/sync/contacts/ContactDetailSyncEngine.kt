@@ -171,7 +171,7 @@ class ContactDetailSyncEngine(
     // only rethrow cancellation and the 9001 gate (previously baselined).
     @Suppress("ThrowsCount", "LongMethod", "CyclomaticComplexMethod")
     suspend fun sync(account: Account): SyncReport {
-        logger.info { "contact-detail sync start account=${account.name}" }
+        logger.info { "contact-detail sync start accountTag=${account.name?.hashCode()}" }
         val startedAt = clock()
         onProgress(SyncPhase.CHECKING, 0, 0)
 

@@ -190,14 +190,14 @@ object ContactDecryptBootstrap {
         unlockUserKey(uk, passphrases)
     } catch (e: DecryptUnavailableException) {
         // A wrong passphrase, or a key protection this build cannot open.
-        logger.warn { "primary user key ${uk.id} did not open: ${e.cause?.message}" }
+        logger.warn { "primary user key keyTag=${uk.id.hashCode()} did not open: ${e.cause?.message}" }
         throw e
     }
 
     private fun tryUnlockUserKey(uk: UserKeyDto, passphrases: UserKeyPassphrases, logger: Logger): UnlockedKey? = try {
         unlockUserKey(uk, passphrases)
     } catch (e: DecryptUnavailableException) {
-        logger.warn { "skipped user key ${uk.id}: ${e.cause?.message}" }
+        logger.warn { "skipped user key keyTag=${uk.id.hashCode()}: ${e.cause?.message}" }
         null
     }
 
@@ -271,7 +271,7 @@ object ContactDecryptBootstrap {
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
-            logger.warn(t) { "skipped address key ${ak.id}$SUFFIX_LEGACY: ${t.javaClass.simpleName}" }
+            logger.warn(t) { "skipped address key keyTag=${ak.id.hashCode()}$SUFFIX_LEGACY: ${t.javaClass.simpleName}" }
             null
         } finally {
             pp.fill(' ')
@@ -289,7 +289,7 @@ object ContactDecryptBootstrap {
     ): UnlockedKey? {
         val signature = ak.signature
         if (signature == null) {
-            logger.warn { "skipped address key ${ak.id}: token has no signature" }
+            logger.warn { "skipped address key keyTag=${ak.id.hashCode()}: token has no signature" }
             return null
         }
         val tokenPlaintext = try {
@@ -302,7 +302,8 @@ object ContactDecryptBootstrap {
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
-            logger.warn(t) { "skipped address key ${ak.id}: token decrypt failed (${t.javaClass.simpleName})" }
+            val keyTag = ak.id.hashCode()
+            logger.warn(t) { "skipped address key keyTag=$keyTag: token decrypt failed (${t.javaClass.simpleName})" }
             return null
         }
         // [U] Proton signs the Token as a detached signature over the token
@@ -311,7 +312,7 @@ object ContactDecryptBootstrap {
         val status = tokenSignatureStatus(tokenPlaintext, signature, userKeys, openPgp, logger)
         if (status != VerificationStatus.SIGNED_AND_VALID) {
             tokenPlaintext.fill(0)
-            logger.warn { "skipped address key ${ak.id}: token signature $status" }
+            logger.warn { "skipped address key keyTag=${ak.id.hashCode()}: token signature $status" }
             return null
         }
 
@@ -325,7 +326,8 @@ object ContactDecryptBootstrap {
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
-            logger.warn(t) { "skipped address key ${ak.id}: key unlock failed (${t.javaClass.simpleName})" }
+            val keyTag = ak.id.hashCode()
+            logger.warn(t) { "skipped address key keyTag=$keyTag: key unlock failed (${t.javaClass.simpleName})" }
             null
         } finally {
             tokenChars.fill(' ')

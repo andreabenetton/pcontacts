@@ -8,6 +8,7 @@ import io.pcontacts.core.contactswriter.ContactPhoto
 import io.pcontacts.core.contactswriter.ContactRow
 import io.pcontacts.core.contactswriter.ContactsProviderUnavailableException
 import io.pcontacts.core.contactswriter.DirtyContact
+import io.pcontacts.core.logging.RedactingLogger
 import io.pcontacts.core.proton.api.contacts.BulkDeleteRequest
 import io.pcontacts.core.proton.api.contacts.BulkDeleteResponse
 import io.pcontacts.core.proton.api.contacts.ContactCardBundle
@@ -2681,6 +2682,26 @@ class ContactWriteEngineTest {
         assertNull(api.lastDeleteRequest)
         assertEquals(1, report.conflicted)
         assertEquals(SERVER_EDITED_CONFLICT, contactMap.findByProtonId("ct-1")!!.lastError)
+    }
+
+    @Test fun detectChanges_logs_a_contact_by_a_tag_not_by_its_proton_id() = runTest {
+        // Review 2026-12-24 (L1): the line wrote the Proton contact id as it is.
+        val lines = mutableListOf<String>()
+        val contactMap = WriteFakeContactMapDao()
+        contactMap.upsert(sampleMapping("proton-id-Zx81", rawId = 100L))
+        val engine = ContactWriteEngine(
+            contactsApi = WriteFakeApi(),
+            serializer = serializer,
+            outboxDao = WriteFakeOutboxDao(),
+            contactMapDao = contactMap,
+            readDirtyContacts = { listOf(DirtyContact(100L, "proton-id-Zx81", isDirty = false, isDeleted = true)) },
+            logger = RedactingLogger(tag = "t", sink = { _, _, msg, _ -> lines += msg })
+        )
+
+        engine.detectChanges(testAccount)
+
+        assertTrue(lines.any { it.contains("idTag=${"proton-id-Zx81".hashCode()}") })
+        assertTrue(lines.none { it.contains("proton-id-Zx81") })
     }
 
     @Test fun detectChanges_a_deleted_row_awaiting_the_unchecked_delete_decision_queues_no_delete() = runTest {
