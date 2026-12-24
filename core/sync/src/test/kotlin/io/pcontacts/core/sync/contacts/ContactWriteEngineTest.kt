@@ -2741,6 +2741,53 @@ class ContactWriteEngineTest {
         assertTrue(outbox.entries.isEmpty())
     }
 
+    @Test fun an_edit_does_not_sign_what_an_unsigned_card_added_to_a_signed_contact() = runTest {
+        // Review 2026-12-24: the signed cards verify, so the hold of 2026-11-17 saw nothing, and
+        // the edit moved the key of the unsigned card into the signed card under the user's
+        // signature. Now the user is asked first, and that key is sent in no case.
+        val api = WriteFakeApi()
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        val trusted = richServerContact()
+        val planted = "BEGIN:VCARD\nVERSION:4.0\nitem1.KEY;PREF=1:data:application/pgp-keys;base64,UExBTlRFRA==\n" +
+            "item1.X-PM-ENCRYPT:true\nTEL;TYPE=work:+15559999\nEND:VCARD"
+        val server = carrierProcessor.process(
+            ContactDto(
+                id = "ct-1",
+                uid = "uid-1",
+                cards = trusted.cards.map { ContactCardDto(type = it.originalType.wireValue, data = it.plaintext, signature = "s") } +
+                    ContactCardDto(type = CardType.CLEAR_TEXT.wireValue, data = planted, signature = null)
+            )
+        )
+        assertFalse("the pull records such a copy as not verified", server.verified)
+        contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+        outbox.enqueue("ct-1", OutboxEntity.OpType.UPDATE, "h", 1_000_000L)
+        val engine = newEngine(
+            api,
+            outbox,
+            contactMap,
+            contacts = mapOf("ct-1" to MergeBaseCodec.canonical(server)!!.copy(notes = listOf("new"))),
+            serverContacts = mapOf("ct-1" to server),
+            bases = mapOf("ct-1" to server)
+        )
+
+        engine.push()
+
+        assertNull("nothing is signed before the user decides", api.lastUpdateRequest)
+        val parked = contactMap.findByProtonId("ct-1")!!
+        assertEquals(UNVERIFIED_CONFLICT, parked.lastError)
+        assertFalse(parked.isVerified)
+
+        resolveConflict(contactMap, outbox, "ct-1", useLocal = true, now = 1_000_000L)
+        engine.push()
+
+        val sent = api.lastUpdateRequest!!
+        assertTrue("the phone version goes out", sent.card(CardType.ENCRYPTED_AND_SIGNED).contains("NOTE:new"))
+        assertTrue("the key the signed card held stays", sent.card(CardType.SIGNED).contains("base64,AAAA"))
+        assertTrue("the planted key is sent in no card", sent.cards.none { it.data.contains("UExBTlRFRA==") })
+        assertTrue(sent.cards.none { it.data.contains("X-PM-ENCRYPT") })
+    }
+
     @Test fun an_edit_of_a_contact_with_no_signature_is_signed_and_sent_as_before() = runTest {
         // Only a failed signature asks first; an unsigned contact is signed on save, as
         // Proton's web app does (owner's decision, 2026-11-17).

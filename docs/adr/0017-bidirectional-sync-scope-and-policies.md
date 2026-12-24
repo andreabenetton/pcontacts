@@ -828,6 +828,13 @@ Two rules now:
   into an unsigned card of a signed contact. If one does, its contacts
   read as not verified: the cautious side.
 
+The hold of 2026-11-17 follows that verdict: an edit of a contact with
+any card that did not verify, the unsigned one included, is not sent.
+The contact becomes the same conflict with the same three outcomes.
+"Use phone version" signs the fields the phone shows, which is what the
+user chose; the key fields of the unsigned card are left out all the
+same.
+
 Not changed: a contact with no signed card at all is still signed by an
 edit (2026-11-17), now without key fields. Key fields in a signed card
 whose signature failed still go out with a "Use phone version" the user
@@ -839,6 +846,9 @@ key stays; a never-signed contact is signed without its key fields; key
 fields in a verified encrypted card still move to the signed card.
 `VCardMergerTest` — an unsigned card with content beside valid signed
 cards leaves the contact unverified, a clear card with only categories
-does not, and unsigned cards alone are "not signed" (review of
-2026-12-24). Not validated live: needs an account whose copy holds such
+does not, and unsigned cards alone are "not signed".
+`ContactWriteEngineTest` — an edit of a signed contact to which an
+unsigned card with a key was added sends nothing and asks; "Use phone
+version" then sends the edit with the signed card's own key and without
+the added one (review of 2026-12-24). Not validated live: needs an account whose copy holds such
 a card.

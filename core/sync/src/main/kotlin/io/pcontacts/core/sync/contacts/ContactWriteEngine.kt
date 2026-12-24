@@ -24,7 +24,6 @@ import io.pcontacts.core.proton.api.contacts.UpdateContactRequest
 import io.pcontacts.core.proton.api.http.HumanVerificationRequiredException
 import io.pcontacts.core.proton.api.http.ProtonApiException
 import io.pcontacts.core.proton.api.http.ProtonCodeInterceptor
-import io.pcontacts.core.protoncontacts.CardType
 import io.pcontacts.core.protoncontacts.ContactPatch
 import io.pcontacts.core.protoncontacts.ContactSerializer
 import io.pcontacts.core.protoncontacts.DecryptedContact
@@ -609,8 +608,8 @@ class ContactWriteEngine(
         val server = fetchServerContact(id) ?: return markConflict(entry, "server state unavailable")
         if (signatureFailed(server)) {
             // Every card is signed again on the way out, so an unrelated edit would vouch for
-            // content whose signature failed. Only a "Use phone version" the user chose with the
-            // failure shown goes ahead (review 2026-11-17, F3).
+            // content whose signature failed or that was never signed. Only a "Use phone version"
+            // the user chose with the failure shown goes ahead (review 2026-11-17, F3).
             val chosen = entry.opType == OutboxEntity.OpType.FORCE_UPDATE && mapping.isSigned && !mapping.isVerified
             if (!chosen) {
                 contactMapDao.markSignatureFailed(id)
@@ -688,10 +687,11 @@ class ContactWriteEngine(
         }
     }
 
-    /** A card of Proton's copy that is meant to be signed did not verify. */
-    private fun signatureFailed(server: DecryptedContact): Boolean = server.cards.any {
-        !it.verified && (it.originalType == CardType.SIGNED || it.originalType == CardType.ENCRYPTED_AND_SIGNED)
-    }
+    /**
+     * Proton's copy holds a card no verifying signature covers: one meant to be signed that did
+     * not verify, or an unsigned one that says something beside signed ones (review 2026-12-24).
+     */
+    private fun signatureFailed(server: DecryptedContact): Boolean = server.unverifiedCardCount > 0
 
     private suspend fun markConflict(entry: OutboxEntity, reason: String): Nothing? {
         contactMapDao.markConflict(entry.protonContactId, "conflict: $reason")

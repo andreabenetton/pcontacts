@@ -26,8 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   When a signed contact held such a part, an edit on the phone moved what
   it said into the signed parts and signed it with your key, including a
   pinned encryption key for an email address. Keys and sending
-  preferences found in an unsigned part are no longer sent back, and a
-  signed contact with such a part is listed as not verified (ADR-0017).
+  preferences found in an unsigned part are no longer sent back. A
+  signed contact with such a part is listed as not verified, and an edit
+  of it asks first, as it does after a failed signature check (ADR-0017).
 
 ### Fixed
 
