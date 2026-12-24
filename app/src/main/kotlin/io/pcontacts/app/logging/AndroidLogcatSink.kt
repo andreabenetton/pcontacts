@@ -8,8 +8,10 @@ import io.pcontacts.core.logging.LogLevel
 import io.pcontacts.core.logging.LogSink
 
 /**
- * Bridges redacted log records to Android's logcat. Intended for debug
- * builds only — production builds wire `NoOpSink`. This class is the
+ * Bridges redacted log records to Android's logcat, in every build:
+ * the app's own loggers name it, and `PcontactsApplication` installs it
+ * as the `ProcessLogSink` of the HTTP layer and the secret store. Every
+ * record has passed `RedactingLogger` first. This class is the
  * single legitimate caller of `android.util.Log` in the codebase; the
  * `PcontactsSensitiveLog` Lint rule exempts the
  * `io.pcontacts.app.logging` package and fails the build elsewhere.

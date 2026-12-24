@@ -103,6 +103,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the change goes through.
 - A failure of the phone's key store during a request no longer closes
   the app; the request fails and the sync reports it.
+- Warnings from the network layer and the secret store (a revoked
+  session, a Proton error code, a stored secret that no longer opens) are
+  now written to the system log, redacted like every other record. They
+  were written nowhere.
 
 ### Internal
 
