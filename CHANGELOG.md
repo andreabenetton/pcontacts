@@ -236,6 +236,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   among the failed changes, with the reason, until a version that
   reads the type sends it. No such type is in use today (ADR-0029,
   ADR-0017).
+- **An edit that only moves punctuation between fields is now
+  noticed.** pcontacts tells a changed contact from an unchanged one
+  by a fingerprint of its fields, and the fingerprint could not tell
+  the nicknames "a,b" from "a" and "b", or a semicolon moved from a
+  street into a city. Such an edit was not synced. The fingerprint
+  now keeps every value apart. The first sync after the update
+  fetches every contact once to renew it, and rewrites none that did
+  not change (ADR-0008).
 
 ### Internal
 

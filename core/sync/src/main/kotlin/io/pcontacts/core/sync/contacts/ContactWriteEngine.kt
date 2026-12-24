@@ -198,7 +198,7 @@ class ContactWriteEngine(
         val hash = EmailSyncHash.compute(row)
         if (!isCreate) {
             val mapping = contactMapDao.findByProtonId(protonId)
-            if (mapping != null && mapping.contentHash == hash) {
+            if (mapping != null && EmailSyncHash.matches(mapping.contentHash, row)) {
                 // A row back from deletion (an undo, a restore) is the user's decision too: its
                 // queued DELETE goes even though nothing else changed (ADR-0017, 2026-10-01).
                 val pendingDelete = outboxDao.findLive(protonId)?.takeIf { it.opType == OutboxEntity.OpType.DELETE }

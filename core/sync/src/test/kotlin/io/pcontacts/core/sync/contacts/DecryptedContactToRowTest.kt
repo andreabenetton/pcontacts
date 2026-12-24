@@ -135,7 +135,7 @@ class DecryptedContactToRowTest {
         assertEquals(contact.anniversary, back.anniversary)
         assertEquals(contact.websites, back.websites)
         assertNotEquals(EmailSyncHash.compute(row), EmailSyncHash.compute(row.copy(birthday = null)))
-        assertTrue(EmailSyncHash.compute(row).startsWith("v4:"))
+        assertTrue(EmailSyncHash.compute(row).startsWith("v5:"))
     }
 
     @Test fun email_types_reach_the_row_round_trip_and_change_the_hash() {

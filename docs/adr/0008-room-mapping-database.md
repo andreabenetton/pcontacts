@@ -1,6 +1,6 @@
 # ADR-0008: Local mapping store — Room for ProtonID ↔ RawContactID
 
-- **Status:** Accepted (amended 2026-11-17 — "not signed" is recorded apart from "failed verification"; 2026-12-24 — the sealed merge base, and who reads the database)
+- **Status:** Accepted (amended 2026-11-17 — "not signed" is recorded apart from "failed verification"; 2026-12-24 — the sealed merge base, and who reads the database; the content hash writes each value with its length)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 - **Related:** ADR-0006, ADR-0007, ADR-0009
@@ -135,3 +135,19 @@ and the kind of an adjustment, never a value.
 directly. The settings host in `:app` reads counts and lists through the DAOs of
 `:core:storage` (the unverified and unsigned lists, the import status). Writes still go through
 `:core:sync`.
+
+## Amendment (2026-12-24, second): the content hash writes each value with its length
+
+`content_hash` (format v4) joined a contact's values with `,`, `;` and `|` before hashing. A value
+holding one of those could hash like another arrangement of fields — the nicknames `a,b` and `a`,
+`b`; the street `x;y` in the city `c` and the street `x` in the city `y;c` — and an edit from one
+to the other was not seen as a change, on the phone or from Proton (second review of 2.7.0,
+2026-12-24).
+
+- Format v5 writes every value with its length, every list with its count. Stored as
+  `v5:<sha-hex>`.
+- The roll rewrites no contact. A stored v4 hash is compared as v4 (`EmailSyncHash.matches`), and
+  where it matches the v5 hash takes its place. The first pull after the upgrade therefore fetches
+  every contact once and writes to the Contacts provider only those that changed. A rewrite
+  deletes what the phone holds beyond the fields Proton carries, which is why the earlier rolls'
+  "write every contact once" was not repeated for a change of encoding alone.

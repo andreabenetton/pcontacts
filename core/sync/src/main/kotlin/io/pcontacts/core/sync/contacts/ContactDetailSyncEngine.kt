@@ -419,7 +419,7 @@ class ContactDetailSyncEngine(
                 perContactMeta[sourceId] = meta
                 groupsWritten += sourceId
 
-                if (stored?.contentHash == newHash && liveRawId != null) {
+                if (stored != null && liveRawId != null && EmailSyncHash.matches(stored.contentHash, row)) {
                     // ModifyTime bumped but visible content unchanged, and the
                     // provider still holds the row. Refresh bookkeeping; no
                     // ContactsContract write needed. A matching hash means
@@ -427,6 +427,8 @@ class ContactDetailSyncEngine(
                     // with the row missing we fall through and recreate it.
                     contactMapDao.upsert(
                         repairMapping(stored, liveRawId).copy(
+                            // The same content, hashed in the current format (the roll to v5).
+                            contentHash = newHash,
                             modifyTime = meta.modifyTime,
                             isVerified = meta.verified,
                             isSigned = meta.signed,
