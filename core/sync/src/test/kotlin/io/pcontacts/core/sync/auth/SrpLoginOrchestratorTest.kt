@@ -12,6 +12,7 @@ import io.pcontacts.core.proton.api.retrofit.ProtonApiFactory
 import io.pcontacts.core.storage.InMemorySecretStore
 import io.pcontacts.core.storage.SecretStore
 import io.pcontacts.core.storage.SecretStoreWriteException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -524,6 +525,46 @@ class SrpLoginOrchestratorTest {
         assertNull(secretStore.refreshToken())
         assertNull(session.uid())
         assertEquals("no_session", (orchestrator.submitTwoFactorCode("123456") as LoginResult.Failed).reason)
+    }
+
+    @Test fun a_completed_login_that_never_got_its_account_is_wiped_key_password_included() = runTest {
+        // Review 2026-12-24: Back between the last step and the account being added left a
+        // session and a sealed key password that nothing used or removed.
+        enqueueInfoResponse()
+        enqueueAuthResponse(uid = "uid-done", twoFactor = 0)
+        enqueueUserResponse(primaryKeyId = "kp-1")
+        enqueueKeySaltsResponse(primaryKeyId = "kp-1", saltB64 = SAMPLE_SALT_B64)
+        val orchestrator = newOrchestrator()
+        orchestrator.login("u", "p".toCharArray())
+        assertNotNull(secretStore.keyPassword())
+
+        orchestrator.abort(accountRegistered = false)
+
+        assertNull(secretStore.uid())
+        assertNull(secretStore.accessToken())
+        assertNull(secretStore.keyPassword())
+    }
+
+    @Test fun a_sign_in_left_while_its_last_step_runs_stores_no_key_password() = runTest {
+        enqueueInfoResponse()
+        enqueueAuthResponse(uid = "uid-left", twoFactor = 0)
+        enqueueUserResponse(primaryKeyId = "kp-1")
+        enqueueKeySaltsResponse(primaryKeyId = "kp-1", saltB64 = SAMPLE_SALT_B64)
+        lateinit var orchestrator: SrpLoginOrchestrator
+        // The key check is the last thing before the key password is stored: the user leaves here.
+        orchestrator = newOrchestrator(
+            primaryKeyOpens = { _, _ ->
+                orchestrator.abort(accountRegistered = false)
+                true
+            }
+        )
+
+        val outcome = runCatching { orchestrator.login("u", "p".toCharArray()) }
+
+        assertTrue("a left sign-in ends as cancelled: $outcome", outcome.exceptionOrNull() is CancellationException)
+        assertNull(secretStore.keyPassword())
+        assertNull(secretStore.uid())
+        assertNull(secretStore.accessToken())
     }
 
     @Test fun abort_after_a_completed_login_keeps_the_persisted_session() = runTest {

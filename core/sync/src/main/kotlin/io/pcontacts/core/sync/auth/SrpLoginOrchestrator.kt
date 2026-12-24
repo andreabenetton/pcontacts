@@ -117,6 +117,11 @@ class SrpLoginOrchestrator(
     /** True once keyPassword is persisted: [abort] then keeps the persisted session. */
     @Volatile private var completed = false
 
+    // Set by [abort]; under [stateLock] with the write of the key password, so a sign-in the user
+    // left while its last step ran stores nothing after the wipe.
+    @Volatile private var aborted = false
+    private val stateLock = Any()
+
     private sealed interface Step<out T> {
         data class Ok<T>(val value: T) : Step<T>
 
@@ -161,6 +166,7 @@ class SrpLoginOrchestrator(
         logger.info { "login: getInfo user=<redacted>" }
         lastUsername = username
         completed = false
+        aborted = false
         twoPasswordMode = false
         clearPendingTwoFactorPassword()   // drop any stash from a prior attempt
 
@@ -213,8 +219,7 @@ class SrpLoginOrchestrator(
         username: String,
         stage: LoginResult.HvStage
     ): LoginResult = try {
-        deriveAndPersistKeyPassword(password)
-        completed = true
+        if (!deriveAndPersistKeyPassword(password)) throw CancellationException("the sign-in was left")
         LoginResult.Success(uid = uid, username = username)
     } catch (e: HumanVerificationRequiredException) {
         logger.warn { "key-derivation step returned 9001 — human verification required" }
@@ -301,13 +306,19 @@ class SrpLoginOrchestrator(
      * screen, closed the activity): the stashed password is zeroed at
      * once and the half-established session — `/auth` already persisted
      * tokens — is wiped from the store and the session object. After a
-     * completed login this is a no-op for the persisted tokens.
+     * completed login whose Android account exists ([accountRegistered])
+     * this is a no-op for the persisted secrets. A completed login that
+     * never got its account (Back between the last step and the account
+     * being added) is wiped like a half one, key password included:
+     * nothing would ever use or remove it (review 2026-12-24).
      */
-    fun abort() {
+    fun abort(accountRegistered: Boolean = true) = synchronized(stateLock) {
+        aborted = true
         clearPendingTwoFactorPassword()
-        if (!completed) {
+        if (!(completed && accountRegistered)) {
             secretStore.setUid(null)
             secretStore.setTokens(null, null)
+            secretStore.setKeyPassword(null)
         }
         session.clear()
         completed = false
@@ -568,8 +579,10 @@ class SrpLoginOrchestrator(
      * (matching the Proton web client's `decryptPrivateKey(armored,
      * keyPassword)` call); validated against live Proton account
      * (2026-05-24): key unlocks, cards decrypt + verify.
+     *
+     * Returns false, having stored nothing, when [abort] ran meanwhile.
      */
-    private suspend fun deriveAndPersistKeyPassword(password: CharArray) {
+    private suspend fun deriveAndPersistKeyPassword(password: CharArray): Boolean {
         val user = usersApi.getUser().user
         val primary = user.keys.firstOrNull { it.primary == 1 && it.active == 1 }
             ?: throw UnusableKeyListException("no active primary key among ${user.keys.size} user keys")
@@ -588,7 +601,13 @@ class SrpLoginOrchestrator(
         } finally {
             keyPasswordChars.fill('\u0000')
         }
-        secretStore.setKeyPassword(keyPassword.toByteArray(Charsets.UTF_8))
+        return synchronized(stateLock) {
+            if (!aborted) {
+                secretStore.setKeyPassword(keyPassword.toByteArray(Charsets.UTF_8))
+                completed = true
+            }
+            completed
+        }
     }
 
     /** The primary key's passphrase; an organization key or member token that does not hold is a rejection. */
