@@ -37,6 +37,7 @@ import io.pcontacts.core.sync.contacts.LOCAL_REMOVED_CONFLICT
 import io.pcontacts.core.sync.contacts.SERVER_DELETED_CONFLICT
 import io.pcontacts.core.sync.contacts.SERVER_EDITED_CONFLICT
 import io.pcontacts.core.sync.contacts.SyncBootstrap
+import io.pcontacts.core.sync.contacts.UNCHECKED_DELETE_CONFLICT
 import io.pcontacts.core.sync.contacts.UNVERIFIED_CONFLICT
 import io.pcontacts.core.sync.contacts.UnverifiedContactRef
 import io.pcontacts.feature.settings.AdjustedContact
@@ -335,6 +336,7 @@ class SettingsHost(
                 serverDeleted = entity.lastError == SERVER_DELETED_CONFLICT,
                 localRemoved = entity.lastError == LOCAL_REMOVED_CONFLICT,
                 serverEdited = entity.lastError == SERVER_EDITED_CONFLICT,
+                deleteUnchecked = entity.lastError == UNCHECKED_DELETE_CONFLICT,
                 signatureFailed = entity.isSigned && !entity.isVerified
             )
         }
