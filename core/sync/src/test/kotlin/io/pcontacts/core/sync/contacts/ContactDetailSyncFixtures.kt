@@ -167,8 +167,12 @@ internal class DetailFakeApi(
     /** The system stopping the run: fetches past this count end it with a cancellation (issue #70). */
     var stopAfterFetches: Int? = null
 
+    /** Every fetch ends with this: a revoked session, a refused client version. */
+    var fetchFailure: Exception? = null
+
     override suspend fun getContact(id: String): GetContactResponse {
         getContactCallCount += 1
+        fetchFailure?.let { throw it }
         stopAfterFetches?.let { limit ->
             if (getContactCallCount > limit) throw kotlinx.coroutines.CancellationException("stopped by the system")
         }

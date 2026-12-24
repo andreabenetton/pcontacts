@@ -196,6 +196,7 @@ class ContactDetailSyncEngine(
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
+            if (t.endsTheRun()) throw t
             logger.warn(t) { "labels fetch / reconcile failed; group state unknown this run, memberships kept" }
             deletedLabels = emptySet()
             null
@@ -551,6 +552,7 @@ class ContactDetailSyncEngine(
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
+        if (t.endsTheRun()) throw t
         logger.error(t) { "contact skipped (fetch failed) idTag=${id.hashCode()}" }
         null
     }
@@ -738,6 +740,7 @@ class ContactDetailSyncEngine(
     } catch (e: HumanVerificationRequiredException) {
         throw e
     } catch (t: Throwable) {
+        if (t.endsTheRun()) throw t
         logger.warn { "deletion check failed (${t.javaClass.simpleName}); row kept idTag=${id.hashCode()}" }
         false
     }

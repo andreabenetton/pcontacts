@@ -975,6 +975,7 @@ class ContactWriteEngine(
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
+        if (t.endsTheRun()) throw t
         logger.warn { "contact list before creates failed: ${t.javaClass.simpleName}" }
         null
     }
@@ -1007,6 +1008,7 @@ class ContactWriteEngine(
         val response = try {
             contactsApi.createContacts(CreateContactsRequest(contacts = listOf(ContactCardBundle(cards = cards))))
         } catch (e: IOException) {
+            if (e.endsTheRun()) throw e
             return findByUid(uid) ?: throw e
         }
         val item = response.responses.firstOrNull()?.response
@@ -1035,11 +1037,13 @@ class ContactWriteEngine(
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
+        if (t.endsTheRun()) throw t
         logger.warn { "UID lookup after a create failed: ${t.javaClass.simpleName}" }
         null
     }
 
     private suspend fun handleFailure(entry: OutboxEntity, e: Exception): WriteReport {
+        if (e.endsTheRun()) throw e
         val httpCode = (e as? HttpException)?.code()
         // A ProtonApiException is an IOException only for OkHttp's sake: Proton answered and refused.
         val networkFailure = e is IOException && e !is ProtonApiException

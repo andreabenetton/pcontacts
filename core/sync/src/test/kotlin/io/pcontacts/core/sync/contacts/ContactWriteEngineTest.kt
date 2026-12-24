@@ -29,7 +29,9 @@ import io.pcontacts.core.proton.api.contacts.LabelResponseItem
 import io.pcontacts.core.proton.api.contacts.ProtonContactsApi
 import io.pcontacts.core.proton.api.contacts.UpdateContactRequest
 import io.pcontacts.core.proton.api.contacts.UpdateContactResponse
+import io.pcontacts.core.proton.api.http.AppVersionRejectedException
 import io.pcontacts.core.proton.api.http.ProtonApiException
+import io.pcontacts.core.proton.api.http.SessionRevokedException
 import io.pcontacts.core.protoncontacts.CardCryptoOutcome
 import io.pcontacts.core.protoncontacts.CardCryptoRequest
 import io.pcontacts.core.protoncontacts.CardEncryptOp
@@ -257,6 +259,48 @@ class ContactWriteEngineTest {
         assertNotNull(api.lastDeleteRequest)
         assertTrue(outbox.entries.isEmpty())
         assertNull(contactMap.findByProtonId("ct-1"))
+    }
+
+    /** A queued update of ct-1 whose request ends with [failure]; returns what push threw. */
+    private suspend fun pushEndingWith(failure: Exception, outbox: WriteFakeOutboxDao): Throwable? {
+        val api = WriteFakeApi().apply { failWith = failure }
+        val contactMap = WriteFakeContactMapDao()
+        val contacts = mutableMapOf("ct-1" to sampleContact("ct-1"))
+        contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+        outbox.enqueue("ct-1", OutboxEntity.OpType.UPDATE, "hash-v2", 1_000_000L)
+        val engine = newEngine(
+            api,
+            outbox,
+            contactMap,
+            contacts.locallyEdited(),
+            serverContacts = contacts,
+            bases = contacts
+        )
+        return runCatching { engine.push() }.exceptionOrNull()
+    }
+
+    @Test fun push_ends_the_run_on_a_revoked_session_and_leaves_the_change_queued_as_it_was() = runTest {
+        // Review 2026-12-24 (M1): it was one contact's network failure, with a backoff, and the
+        // run went on to fail the same way for every other change.
+        val outbox = WriteFakeOutboxDao()
+
+        val thrown = pushEndingWith(SessionRevokedException(httpStatus = 401), outbox)
+
+        assertTrue("the adapter must see it to ask for a sign-in", thrown is SessionRevokedException)
+        val entry = outbox.entries.values.single()
+        assertEquals("not this change's failure", 0, entry.attempts)
+        assertNull(entry.lastError)
+        assertFalse(entry.quarantined)
+    }
+
+    @Test fun push_ends_the_run_when_proton_refuses_the_client_version() = runTest {
+        // Review 2026-12-24 (M2): an IOException, so it read as "network error" and was retried.
+        val outbox = WriteFakeOutboxDao()
+
+        val thrown = pushEndingWith(AppVersionRejectedException(5003), outbox)
+
+        assertTrue("the adapter must see it to ask for an update", thrown is AppVersionRejectedException)
+        assertEquals(0, outbox.entries.values.single().attempts)
     }
 
     @Test fun push_records_failure_with_backoff_on_5xx() = runTest {

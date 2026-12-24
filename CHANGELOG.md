@@ -208,6 +208,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unreadable, or Proton's copy unreadable) it deleted anyway. It now
   holds the deletion and asks in Settings: delete it anyway, or keep
   Proton's version and put it back on the phone (ADR-0029, ADR-0017).
+- **A revoked session or a refused app version now stops the sync at
+  once.** When Proton ended the session (signed out everywhere, a
+  password change) or refused the app's version in the middle of a
+  sync, each contact was counted as its own failure: every queued
+  change got a retry delay, every download was skipped, and the sync
+  ended as if it had run. It now stops at the first such answer and
+  asks for the sign-in or the update (ADR-0029).
 
 ### Internal
 
