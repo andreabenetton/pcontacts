@@ -122,6 +122,6 @@ internal object RemovedAccountCleanup {
     }
 
     private suspend fun wipeStoredAccount(context: Context, accountName: String?): List<String> =
-        AuthBootstrap.createAccountRemovalCleanup(context).wipeAfterAccountRemoval(accountName)
+        AuthBootstrap.createAccountRemovalCleanup(context, AndroidLogcatSink()).wipeAfterAccountRemoval(accountName)
             .also { CaptchaWebData.clear() }
 }

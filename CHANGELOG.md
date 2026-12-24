@@ -249,6 +249,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   preview and your confirmation, the move went ahead and lost it
   without having said so. The move now stops and shows the preview
   again (ADR-0026).
+- **A sign-out is written to the log.** What a sign-out did, and what
+  failed in it, went to a logger that wrote nowhere, both for "Sign
+  out" in the app and for an account removed in Android's settings. A
+  sign-out that fails can now be diagnosed from the log.
 
 ### Internal
 

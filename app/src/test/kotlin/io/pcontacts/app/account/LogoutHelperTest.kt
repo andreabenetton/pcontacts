@@ -21,12 +21,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = Application::class)
@@ -53,6 +55,19 @@ class LogoutHelperTest {
         assertEquals(0, result.contactsDeleted)
         assertFalse(LogoutOrchestrator.LOGOUT_ERR_CONTACTS in result.errors)
         assertEquals("the provider is not touched", 0, provider.deletes)
+    }
+
+    /** What a sign-out did, and what failed in it, went to a logger that wrote nowhere (documentation check 2026-12-24). */
+    @Test fun a_sign_out_is_written_to_the_log() = runBlocking {
+        ShadowLog.clear()
+        val account = Account("user@proton.me", PROTON_ACCOUNT_TYPE)
+        AccountManager.get(app).addAccountExplicitly(account, null, null)
+
+        LogoutHelper(app, ioDispatcher = Dispatchers.Unconfined).signOut(account)
+
+        val lines = ShadowLog.getLogs().filter { it.tag.contains("Logout") }.map { it.msg }
+        assertTrue("the sign-out's own lines reach the log", lines.isNotEmpty())
+        assertTrue(lines.none { it.contains("user@proton.me") })
     }
 
     /**

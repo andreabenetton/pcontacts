@@ -19,6 +19,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
 import androidx.core.content.ContextCompat
+import io.pcontacts.app.logging.AndroidLogcatSink
 import io.pcontacts.app.sync.SyncRunGate
 import io.pcontacts.app.verification.CaptchaWebData
 import io.pcontacts.core.sync.AuthBootstrap
@@ -82,6 +83,7 @@ class LogoutHelper(
             val orchestrator = AuthBootstrap.createLogoutOrchestrator(
                 context = context,
                 provider = provider,
+                logSink = AndroidLogcatSink(),
                 removeAndroidAccount = ::removeAccountBlocking
             )
             return orchestrator.logout(account).also { CaptchaWebData.clear() }
