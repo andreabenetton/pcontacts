@@ -71,9 +71,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   permission revoked, "Sign out" was refused, so the session stayed
   valid and its keys stayed on the phone. It now signs out; Android
   removes the account's contacts when the account goes.
-- **The sign-in screen cannot be captured.** The screens where the
-  password, the second password and the 2FA code are typed are kept out
-  of screenshots, screen recordings, casts and the recent-apps preview.
+- **The sign-in screen is not captured unless you allow it.** The
+  screens where the password, the second password and the 2FA code are
+  typed are kept out of screenshots, screen recordings, casts and the
+  recent-apps preview. To capture a sign-in error for a report, open
+  the ⋮ menu on that screen and turn on **Allow screenshots**; it
+  applies at once and stays as set until you turn it off.
 - **Only the app's own notification can open the verification page.**
   Another app could start pcontacts with extras that opened Proton's
   verification page or its fallback dialog. The request is now tied to

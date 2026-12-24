@@ -51,6 +51,7 @@ import io.pcontacts.feature.onboarding.TwoFactorScreen
 import io.pcontacts.feature.settings.AppTopBar
 import io.pcontacts.feature.settings.AuditIndicator
 import io.pcontacts.feature.settings.NotAffiliated
+import io.pcontacts.feature.settings.ScreenshotSwitch
 import io.pcontacts.feature.settings.SignInFooter
 import io.pcontacts.feature.settings.SignInNotices
 import kotlinx.coroutines.CancellationException
@@ -103,11 +104,31 @@ class LoginActivity : ComponentActivity() {
     private fun hasProtonAccount(): Boolean =
         AccountManager.get(this).getAccountsByType(PROTON_ACCOUNT_TYPE).isNotEmpty()
 
+    private var screenshotsAllowed by mutableStateOf(false)
+
+    /**
+     * The password, the second password and the 2FA code are typed here, so the screen is kept
+     * out of screenshots, screen recordings, casts and the recents thumbnail (review 2026-12-24)
+     * unless the user allows captures, to report an error they cannot get past. The switch is in
+     * this screen's own menu: Settings cannot be reached without signing in.
+     */
+    private fun applyScreenshotPolicy(allowed: Boolean) {
+        screenshotsAllowed = allowed
+        if (allowed) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    internal fun setScreenshotsAllowed(allowed: Boolean) {
+        SharedPreferencesUserPreferences(this).signInScreenshotsAllowed = allowed
+        applyScreenshotPolicy(allowed)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The password, the second password and the 2FA code are typed here: kept out of
-        // screenshots, screen recordings, casts and the recents thumbnail (review 2026-12-24).
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        applyScreenshotPolicy(SharedPreferencesUserPreferences(this).signInScreenshotsAllowed)
         response = extractAuthenticatorResponse()
         if (hasProtonAccount()) {
             // One account at a time (ADR-0004, 2026-12-24). The view model is not created, so
@@ -126,7 +147,8 @@ class LoginActivity : ComponentActivity() {
         setContent {
             PcontactsTheme {
                 // The same shell as the app's first screen, so signing in looks like the screen that follows.
-                Scaffold(topBar = { AppTopBar(audit, ::openRepository) }) { padding ->
+                val screenshots = ScreenshotSwitch(screenshotsAllowed, ::setScreenshotsAllowed)
+                Scaffold(topBar = { AppTopBar(audit, ::openRepository, screenshots) }) { padding ->
                     val state by viewModel.uiState.collectAsStateWithLifecycle()
                     var shown by remember { mutableStateOf(SignInStep.CREDENTIALS) }
                     val step = signInStep(state, viewModel.onSecondPasswordStep, shown)
