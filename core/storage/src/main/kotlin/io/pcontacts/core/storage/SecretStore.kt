@@ -63,8 +63,9 @@ interface SecretStore {
      * (see HumanVerificationHeadersInterceptor in :core:proton-api).
      *
      * Same threat profile as `accessToken` — session-scoped opaque
-     * value, no KEK wrap. Cleared by `logout()` and by the interceptor
-     * on a subsequent 9001 (stale-token detection).
+     * value, sealed like every other secret (ADR-0009). Cleared by
+     * `logout()` and by the interceptor on a subsequent 9001 or on
+     * Proton's code 12087 (stale-token detection).
      */
     fun humanVerificationToken(): String?
     fun setHumanVerificationToken(value: String?)
