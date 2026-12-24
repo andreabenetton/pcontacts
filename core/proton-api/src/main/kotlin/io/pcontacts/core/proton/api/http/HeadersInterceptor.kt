@@ -10,7 +10,7 @@ import okhttp3.Response
 /**
  * Attaches Proton's mandatory request headers (ADR-0012):
  *   - accept: application/vnd.protonmail.v1+json   [V]
- *   - x-pm-appversion: <appVersion>                [V structurally, A on accepted values]
+ *   - x-pm-appversion: <appVersion> `[V]`; the accepted value was checked live 2026-12-23 (ADR-0028)
  *   - x-pm-locale: <locale>                        when configured
  *
  * Auth-specific headers (`x-pm-uid`, `Authorization`) are attached by

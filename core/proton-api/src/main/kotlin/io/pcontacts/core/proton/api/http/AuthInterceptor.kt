@@ -9,9 +9,10 @@ import okhttp3.Response
 
 /**
  * Attaches `x-pm-uid` and `Authorization: Bearer <AccessToken>` when the
- * session has them. Unauthenticated endpoints (e.g. `core/v4/auth/info`)
- * are reached before `Session` is populated and travel without these
- * headers, matching the Proton web client behavior.
+ * session has them. Only `auth/v4/sessions`, which opens the unauthenticated
+ * session, travels without them: `core/v4/auth/info` and `core/v4/auth` are
+ * sent on that session's UID and token (ADR-0028), matching the Proton web
+ * client behavior.
  *
  * The 401 → refresh dance is handled by `RefreshingAuthenticator` (the
  * OkHttp Authenticator API, not this Interceptor).
