@@ -123,6 +123,16 @@ class SharedPreferencesUserPreferencesTest {
     }
 
     @Test
+    fun signInScreenshotsAllowed_defaults_false_round_trips_and_survives_a_sign_out() {
+        assertEquals(false, prefs().signInScreenshotsAllowed)
+        prefs().signInScreenshotsAllowed = true
+        assertEquals(true, prefs().signInScreenshotsAllowed)
+
+        prefs().clearSyncState()
+        assertEquals("a device preference, like the sync interval", true, prefs().signInScreenshotsAllowed)
+    }
+
+    @Test
     fun bulkDeleteApprovedAt_defaults_zero_and_round_trips() {
         assertEquals(0L, prefs().bulkDeleteApprovedAtMillis)
         prefs().bulkDeleteApprovedAtMillis = 1_700_000_000_300L

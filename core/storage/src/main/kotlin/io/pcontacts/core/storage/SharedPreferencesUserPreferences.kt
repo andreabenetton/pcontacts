@@ -86,6 +86,10 @@ class SharedPreferencesUserPreferences(context: Context) : UserPreferences {
         get() = prefs.getBoolean(KEY_SYSTEM_CONTACTS_NOTICE_DISMISSED, false)
         set(value) { prefs.edit().putBoolean(KEY_SYSTEM_CONTACTS_NOTICE_DISMISSED, value).apply() }
 
+    override var signInScreenshotsAllowed: Boolean
+        get() = prefs.getBoolean(KEY_SIGN_IN_SCREENSHOTS_ALLOWED, false)
+        set(value) { prefs.edit().putBoolean(KEY_SIGN_IN_SCREENSHOTS_ALLOWED, value).apply() }
+
     override var secretsStorageUpgraded: Boolean
         get() = prefs.getBoolean(KEY_SECRETS_STORAGE_UPGRADED, false)
         set(value) { prefs.edit().putBoolean(KEY_SECRETS_STORAGE_UPGRADED, value).commit() }
@@ -154,6 +158,7 @@ class SharedPreferencesUserPreferences(context: Context) : UserPreferences {
         const val KEY_SYNC_PROGRESS_TOTAL = "sync_progress_total"
         const val KEY_SYSTEM_CONTACTS_NOTICE_DISMISSED = "system_contacts_notice_dismissed"
         const val KEY_SYNC_PROBLEMS_NOTIFIED = "sync_problems_notified"
+        const val KEY_SIGN_IN_SCREENSHOTS_ALLOWED = "sign_in_screenshots_allowed"
         const val KEY_BULK_DELETE_APPROVED_AT = "bulk_delete_approved_at"
         const val KEY_SECRETS_STORAGE_UPGRADED = "secrets_storage_upgraded"
         const val KEY_VULNERABILITY_NOTICE_VERSION_CODE = "vulnerability_notice_version_code"

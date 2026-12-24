@@ -102,6 +102,14 @@ interface UserPreferences {
     var systemContactsNoticeDismissed: Boolean
 
     /**
+     * Whether the sign-in screen may be captured. Off by default: that screen takes the
+     * password, the second password and the 2FA code, and is kept out of screenshots, screen
+     * recordings and the recent-apps preview. The user turns it on from the sign-in screen
+     * itself, to capture an error for a report. A device preference: a sign-out keeps it.
+     */
+    var signInScreenshotsAllowed: Boolean
+
+    /**
      * `true` from the moment the pre-2.0 secret file was purged (the
      * session it held cannot be carried into the Keystore-sealed store,
      * ADR-0009) until the user has signed in again. The app signs the

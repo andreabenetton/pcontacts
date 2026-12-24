@@ -22,6 +22,7 @@ class InMemoryUserPreferences : UserPreferences {
     override var syncProgressTotal: Int = 0
     override var syncProblemsNotified: Int = 0
     override var systemContactsNoticeDismissed: Boolean = false
+    override var signInScreenshotsAllowed: Boolean = false
     override var bulkDeleteApprovedAtMillis: Long = 0L
     override var secretsStorageUpgraded: Boolean = false
     override var vulnerabilityNoticeVersionCode: Int = 0
