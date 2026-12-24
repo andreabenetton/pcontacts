@@ -5,7 +5,7 @@
 
 # ADR-0022: ContactsProvider is authoritative — sync metadata self-heals
 
-- **Status:** Accepted (amended 2026-09-22 — orphan mappings and cancelled deletions; amended 2026-09-24 — providers with a recycle bin)
+- **Status:** Accepted (amended 2026-09-22 — orphan mappings and cancelled deletions; amended 2026-09-24 — providers with a recycle bin; amended 2026-12-24 — a query with no answer)
 - **Date:** 2026-08-29
 - **Deciders:** project owner
 - **Related:** ADR-0008 (Room mapping), ADR-0010 (ContactsContract write strategy), ADR-0017 (bidirectional sync policies)
@@ -127,3 +127,20 @@ lose a contact another app purged. Neither is decided by the app:
 
 This keeps the provider authoritative (the vanished row is not papered
 over) while leaving the one ambiguous case to the user.
+
+## Amendment (2026-12-24): the provider is authoritative only when it answers
+
+"The provider is authoritative" was applied to an answer the provider never gave. A query that
+came back with no cursor was read as "no rows", and self-healing then worked from an address
+book that looked empty (second review of 2.7.0, 2026-12-24; ADR-0029, rule 7).
+
+- Every query of `:core:contacts-writer` goes through `queryOrThrow`. No cursor is
+  `ContactsProviderUnavailableException`, an `android.os.RemoteException` like the one a provider
+  that died throws.
+- In a sync, a `RemoteException` ends the run (`endsTheRun`): no mapping is healed, no change is
+  queued or marked as failed, no group is made anew, and Android retries the run.
+- In the import list and the import preview it means "nothing to show": no move is offered on a
+  reading that could not say what the move would lose (ADR-0026).
+
+`[A]` When the Contacts provider returns no cursor is not documented; a provider that has died
+throws `DeadObjectException` instead. Both are handled the same way.

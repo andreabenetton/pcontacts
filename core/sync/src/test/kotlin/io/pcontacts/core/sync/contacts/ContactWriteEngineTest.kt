@@ -6,6 +6,7 @@ package io.pcontacts.core.sync.contacts
 import android.accounts.Account
 import io.pcontacts.core.contactswriter.ContactPhoto
 import io.pcontacts.core.contactswriter.ContactRow
+import io.pcontacts.core.contactswriter.ContactsProviderUnavailableException
 import io.pcontacts.core.contactswriter.DirtyContact
 import io.pcontacts.core.proton.api.contacts.BulkDeleteRequest
 import io.pcontacts.core.proton.api.contacts.BulkDeleteResponse
@@ -301,6 +302,31 @@ class ContactWriteEngineTest {
 
         assertTrue("the adapter must see it to ask for an update", thrown is AppVersionRejectedException)
         assertEquals(0, outbox.entries.values.single().attempts)
+    }
+
+    @Test fun push_ends_the_run_when_the_contacts_provider_gives_no_answer() = runTest {
+        // Review 2026-12-24 (M4): a row that could not be read is not a row that is gone, and the
+        // change is not a failed one.
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+        outbox.enqueue("ct-1", OutboxEntity.OpType.UPDATE, "hash-v2", 1_000_000L)
+        val engine = ContactWriteEngine(
+            contactsApi = WriteFakeApi(),
+            serializer = serializer,
+            outboxDao = outbox,
+            contactMapDao = contactMap,
+            readContactRow = { _, _ -> throw ContactsProviderUnavailableException() },
+            fetchServerContact = { sampleContact("ct-1") },
+            clock = { 2_000_000_000L }
+        )
+
+        val thrown = runCatching { engine.push() }.exceptionOrNull()
+
+        assertTrue(thrown is ContactsProviderUnavailableException)
+        val entry = outbox.entries.values.single()
+        assertEquals(0, entry.attempts)
+        assertFalse(entry.quarantined)
     }
 
     @Test fun push_records_failure_with_backoff_on_5xx() = runTest {

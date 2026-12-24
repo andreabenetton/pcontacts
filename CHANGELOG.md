@@ -215,6 +215,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   change got a retry delay, every download was skipped, and the sync
   ended as if it had run. It now stops at the first such answer and
   asks for the sign-in or the update (ADR-0029).
+- **A Contacts app that does not answer is no longer read as an empty
+  address book.** When Android's contacts storage answered a query
+  with nothing at all, pcontacts took it for "no contacts", "no
+  changes" or "in no group", and could go on to rewrite contacts,
+  remake groups or mark changes as failed. A sync now stops there and
+  is retried, and the import list shows nothing rather than offer a
+  move it could not check (ADR-0029, ADR-0022).
 
 ### Internal
 

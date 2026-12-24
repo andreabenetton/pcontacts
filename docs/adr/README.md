@@ -31,7 +31,7 @@ If a decision changes, do not edit the existing ADR — write a new one that sup
 | [0019](0019-human-verification-webview-flow.md) | Human-verification (9001) handled via in-app WebView | Accepted (amended 2026-12-24) |
 | [0020](0020-multi-key-decrypt-user-and-address-keys.md) | Decrypt path tries all unlocked user + address keys | Accepted (amended 2026-09-22, 2026-10-06, 2026-11-17, 2026-11-18, 2026-12-24) |
 | [0021](0021-send-via-proton-mail-chip.md) | "Send via Proton Mail" custom data row + intent contract | Accepted |
-| [0022](0022-contactsprovider-authoritative-self-healing.md) | ContactsProvider is authoritative — sync metadata self-heals | Accepted (amended 2026-09-22, 2026-09-24) |
+| [0022](0022-contactsprovider-authoritative-self-healing.md) | ContactsProvider is authoritative — sync metadata self-heals | Accepted (amended 2026-09-22, 2026-09-24, 2026-12-24) |
 | [0023](0023-one-way-contact-enrichment-into-proton.md) | One-way contact enrichment — pull linked accounts' fields into Proton | Accepted (amended 2026-09-22, 2026-09-24, 2026-10-15; narrowed by 0026) |
 | [0024](0024-dependency-audit-snapshot-in-the-app.md) | The app ships a build-time dependency audit snapshot; no runtime lookup by default | Accepted (amended 2026-09-22, 2026-10-15) |
 | [0025](0025-opt-in-runtime-advisory-check.md) | Opt-in runtime advisory check of the shipped artifacts against osv.dev | Accepted (amended 2026-12-24) |

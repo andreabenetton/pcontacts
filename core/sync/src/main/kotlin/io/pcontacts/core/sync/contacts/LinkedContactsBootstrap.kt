@@ -6,6 +6,7 @@ package io.pcontacts.core.sync.contacts
 import android.accounts.Account
 import android.content.ContentProviderClient
 import android.content.Context
+import android.os.RemoteException
 import android.provider.ContactsContract
 import io.pcontacts.core.contactswriter.LinkedContactCandidates
 import io.pcontacts.core.contactswriter.LinkedContactCreator
@@ -27,13 +28,25 @@ import kotlinx.coroutines.withContext
  */
 object LinkedContactsBootstrap {
 
-    /** Every aggregate with something to bring into Proton, for the import list. */
+    /**
+     * Every aggregate with something to bring into Proton, for the import list. Empty when the
+     * Contacts provider gives no answer: a list made of half an answer could offer a move that
+     * loses details without saying so (ADR-0029, rule 7).
+     */
     suspend fun scanLinkedContacts(context: Context, account: Account): List<LinkedContactSummary> =
-        withContactsProvider(context) { LinkedContactsScanner(it).scan(account) }
+        try {
+            withContactsProvider(context) { LinkedContactsScanner(it).scan(account) }
+        } catch (_: RemoteException) {
+            emptyList()
+        }
 
-    /** Null when the aggregate [contactId] no longer exists. */
+    /** Null when the aggregate [contactId] no longer exists, or the Contacts provider gives no answer. */
     suspend fun loadCandidates(context: Context, account: Account, contactId: Long): LinkedContactCandidates? =
-        withContactsProvider(context) { LinkedContactsReader(it).read(account, contactId) }
+        try {
+            withContactsProvider(context) { LinkedContactsReader(it).read(account, contactId) }
+        } catch (_: RemoteException) {
+            null
+        }
 
     suspend fun importFields(context: Context, account: Account, rawContactId: Long, fields: List<LinkedField>) =
         withContactsProvider(context) { LinkedFieldsWriter(it).append(account, rawContactId, fields) }
