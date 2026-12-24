@@ -18,8 +18,8 @@ import org.jetbrains.uast.getContainingUFile
 /**
  * Enforces ADR-0015: no `android.util.Log`, `println`, `print`,
  * `System.out.*`, `System.err.*`, or `Throwable.printStackTrace()` calls
- * anywhere outside the `:core:logging` package. The single legitimate caller
- * of `android.util.Log` lives in `io.pcontacts.core.logging.AndroidLogcatSink`;
+ * anywhere outside the logging packages. The single legitimate caller
+ * of `android.util.Log` lives in `io.pcontacts.app.logging.AndroidLogcatSink`;
  * every other module must go through the `Logger` / `RedactingLogger` /
  * `LogSink` surface so sensitive data is redacted before reaching logcat.
  *
