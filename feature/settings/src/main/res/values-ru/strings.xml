@@ -373,6 +373,9 @@
     <string name="contribute_title">Участвовать</string>
     <string name="contribute_detail">pcontacts — свободное ПО. Сообщения об ошибках, переводы и код приветствуются; значок GitHub в правом верхнем углу экрана открывает репозиторий, где описано, как.</string>
     <string name="topbar_repository_a11y">Открыть репозиторий исходного кода на GitHub</string>
+    <string name="topbar_more_a11y">Другие параметры</string>
+    <string name="signin_allow_screenshots">Разрешить снимки экрана</string>
+    <string name="signin_allow_screenshots_detail">Когда выключено, пароль и коды не попадают на снимки и записи экрана. Включите, чтобы снять этот экран для отчёта об ошибке.</string>
     <string name="support_coffee_title">Угостить кофе</string>
     <string name="support_coffee_detail">Если pcontacts вам полезен, кофе приветствуется — в биткоинах. Нажмите на адрес, чтобы скопировать его.</string>
     <string name="support_coffee_copied">Адрес скопирован</string>

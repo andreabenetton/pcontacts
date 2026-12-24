@@ -341,6 +341,9 @@
     <string name="contribute_title">Contribuir</string>
     <string name="contribute_detail">pcontacts es software libre. Informes de errores, traducciones y código son bienvenidos; el símbolo de GitHub arriba a la derecha de la pantalla abre el repositorio, que explica cómo.</string>
     <string name="topbar_repository_a11y">Abrir el repositorio de código en GitHub</string>
+    <string name="topbar_more_a11y">Más opciones</string>
+    <string name="signin_allow_screenshots">Permitir capturas de pantalla</string>
+    <string name="signin_allow_screenshots_detail">Si está desactivado, la contraseña y los códigos no aparecen en capturas ni en grabaciones de pantalla. Actívalo para capturar esta pantalla para un informe de error.</string>
     <string name="support_coffee_title">Invítame a un café</string>
     <string name="support_coffee_detail">Si pcontacts te resulta útil, un café es bienvenido, en bitcoin. Toca la dirección para copiarla.</string>
     <string name="support_coffee_copied">Dirección copiada</string>

@@ -341,6 +341,9 @@
     <string name="contribute_title">Contribute</string>
     <string name="contribute_detail">pcontacts is free software. Bug reports, translations and code are welcome; the GitHub mark at the top right of the screen opens the repository, which explains how.</string>
     <string name="topbar_repository_a11y">Open the source repository on GitHub</string>
+    <string name="topbar_more_a11y">More options</string>
+    <string name="signin_allow_screenshots">Allow screenshots</string>
+    <string name="signin_allow_screenshots_detail">When off, your password and codes stay out of screenshots and screen recordings. Turn it on to capture this screen for a bug report.</string>
     <string name="support_coffee_title">Buy me a coffee</string>
     <string name="support_coffee_detail">If pcontacts is useful to you, a coffee is welcome, in bitcoin. Tap the address to copy it.</string>
     <string name="support_coffee_copied">Address copied</string>

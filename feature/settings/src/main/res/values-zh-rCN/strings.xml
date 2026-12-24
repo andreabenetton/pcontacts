@@ -325,6 +325,9 @@
     <string name="contribute_title">参与贡献</string>
     <string name="contribute_detail">pcontacts 是自由软件。欢迎提交错误报告、翻译和代码；屏幕右上角的 GitHub 标志会打开仓库，其中有说明。</string>
     <string name="topbar_repository_a11y">在 GitHub 上打开源码仓库</string>
+    <string name="topbar_more_a11y">更多选项</string>
+    <string name="signin_allow_screenshots">允许截屏</string>
+    <string name="signin_allow_screenshots_detail">关闭时，密码和验证码不会出现在截屏和屏幕录制中。开启后可截取此屏幕用于错误报告。</string>
     <string name="support_coffee_title">请我喝杯咖啡</string>
     <string name="support_coffee_detail">如果 pcontacts 对您有用，欢迎用比特币请我喝杯咖啡。点按地址即可复制。</string>
     <string name="support_coffee_copied">地址已复制</string>
