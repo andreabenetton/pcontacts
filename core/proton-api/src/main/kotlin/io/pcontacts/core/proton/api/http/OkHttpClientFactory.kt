@@ -16,6 +16,8 @@ import okhttp3.OkHttpClient
  * `:core:proton-api` for hosts other than `*.proton.me`".
  *
  * Layers applied to every request:
+ *   - NonIoFailureGuard    — a failure that is not I/O (the secret
+ *                            store) fails the call, not the process
  *   - HeadersInterceptor   — `accept`, `x-pm-appversion`,
  *                            conditional `x-pm-uid`+`Authorization`
  *   - AuthInterceptor      — attaches the live Session's tokens
@@ -50,6 +52,8 @@ object OkHttpClientFactory {
         humanVerificationTokens: HumanVerificationTokenSource = HumanVerificationTokenSource.Empty
     ): OkHttpClient {
         val builder = OkHttpClient.Builder()
+            // First, so it covers every interceptor below and the authenticator.
+            .addInterceptor(NonIoFailureGuard())
             .addInterceptor(HeadersInterceptor(config))
             // HV-token headers attach to every request when a captcha has
             // been solved this session. Runs immediately after the static

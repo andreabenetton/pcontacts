@@ -101,6 +101,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fail. Such a handle is now sent escaped and reads back as it was; an
   address whose service name cannot be written is left out and the rest
   of the change goes through.
+- A failure of the phone's key store during a request no longer closes
+  the app; the request fails and the sync reports it.
 
 ### Internal
 
