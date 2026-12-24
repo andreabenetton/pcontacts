@@ -97,6 +97,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stayed for the next sign-in. The sync is now cancelled, what it
   would still record is refused, and the wipe runs again once the
   sync has ended; a sign-in waits for that (ADR-0029, ADR-0004).
+- **The log no longer names your account.** The lines written at the
+  start of a sync carried the account's email address, one line
+  carried Proton's contact ids, and the key-unlock lines carried
+  Proton's key ids. They now carry a short tag in their place, and
+  anything shaped like an email address is removed from every log
+  line. Logs pasted into an issue no longer say whose they are
+  (ADR-0015).
 
 ### Fixed
 

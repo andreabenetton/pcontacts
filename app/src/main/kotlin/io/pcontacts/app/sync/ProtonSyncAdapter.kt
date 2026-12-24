@@ -93,7 +93,7 @@ class ProtonSyncAdapter(
         provider: ContentProviderClient,
         syncResult: SyncResult
     ) {
-        logger.info { "sync start account=${account.name} authority=$authority" }
+        logger.info { "sync start accountTag=${account.name.hashCode()} authority=$authority" }
         stoppedBySystem = false
         val startedAt = System.currentTimeMillis()
         if (!settingsInitializer(context.contentResolver, account, logger)) {

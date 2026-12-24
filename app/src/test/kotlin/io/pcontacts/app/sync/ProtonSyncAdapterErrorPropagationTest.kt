@@ -36,6 +36,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = Application::class)
@@ -101,6 +102,21 @@ class ProtonSyncAdapterErrorPropagationTest {
         val notifications = ApplicationProvider.getApplicationContext<Application>()
             .getSystemService(NotificationManager::class.java)
         assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+    }
+
+    @Test
+    fun the_log_names_the_account_by_a_tag_not_by_its_address() {
+        // Review 2026-12-24 (L1): the sync-start line wrote the account's email address.
+        ShadowLog.clear()
+        val adapter = adapter { _, _, _ ->
+            WriteReport() to SyncReport(totalServer = 0, inserted = 0, updated = 0, deleted = 0, unchanged = 0)
+        }
+
+        adapter.onPerformSync(account, extras, authority, provider, SyncResult())
+
+        val lines = ShadowLog.getLogs().map { it.msg }
+        assertTrue(lines.any { it.contains("sync start accountTag=${account.name.hashCode()}") })
+        assertTrue(lines.none { it.contains("test@proton.me") })
     }
 
     @Test
