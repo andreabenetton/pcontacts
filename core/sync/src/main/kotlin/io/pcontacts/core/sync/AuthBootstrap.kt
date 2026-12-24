@@ -89,35 +89,90 @@ object AuthBootstrap {
     ): LogoutOrchestrator {
         val appContext = context.applicationContext
         val secretStore = EncryptedSecretStore.create(appContext)
-        val session = InMemorySession().apply {
-            val uid = secretStore.uid()
-            val token = secretStore.accessToken()
-            if (uid != null && token != null) update(uid = uid, accessToken = token)
-        }
+        val session = storedSession(secretStore)
         val refreshConfig = ProtonApiFactory.RefreshConfig(
             mutableSession = session,
             getRefreshToken = { secretStore.refreshToken() },
             onTokensRefreshed = { accessToken, refreshToken -> secretStore.setTokens(accessToken, refreshToken) }
         )
+        val applier = BatchApplier(provider)
+        return logoutOrchestrator(
+            appContext,
+            secretStore,
+            refreshConfig,
+            deleteAllContactsFor = { account ->
+                withContext(Dispatchers.IO) { applier.deleteAllForAccount(account) }
+            },
+            removeAndroidAccount = removeAndroidAccount
+        )
+    }
+
+    /**
+     * A LogoutOrchestrator for an Android account that was removed outside the app; the caller
+     * runs [LogoutOrchestrator.wipeAfterAccountRemoval] on it. That revokes the session after
+     * the store is wiped, so the refresh token is read here and kept in memory, and tokens a
+     * refresh returns are not stored again.
+     */
+    fun createAccountRemovalCleanup(context: Context): LogoutOrchestrator {
+        val appContext = context.applicationContext
+        val secretStore = EncryptedSecretStore.create(appContext)
+        val session = storedSession(secretStore)
+        val refreshToken = secretStore.refreshToken()
+        val refreshConfig = ProtonApiFactory.RefreshConfig(
+            mutableSession = session,
+            getRefreshToken = { refreshToken },
+            onTokensRefreshed = { _, _ -> }
+        )
+        return logoutOrchestrator(
+            appContext,
+            secretStore,
+            refreshConfig,
+            deleteAllContactsFor = { 0 },
+            removeAndroidAccount = { true }
+        )
+    }
+
+    /**
+     * Whether the store holds a finished sign-in (a session and the key password), as opposed
+     * to nothing or to the half session of a sign-in still under way.
+     */
+    fun holdsSignedInSession(context: Context): Boolean {
+        val secretStore = EncryptedSecretStore.create(context.applicationContext)
+        val keyPassword = secretStore.keyPassword() ?: return false
+        keyPassword.fill(0)
+        return secretStore.uid() != null
+    }
+
+    /** A session carrying the persisted tokens, so the /auth DELETE has x-pm-uid + Authorization. */
+    private fun storedSession(secretStore: SecretStore) = InMemorySession().apply {
+        val uid = secretStore.uid()
+        val token = secretStore.accessToken()
+        if (uid != null && token != null) update(uid = uid, accessToken = token)
+    }
+
+    private fun logoutOrchestrator(
+        appContext: Context,
+        secretStore: SecretStore,
+        refreshConfig: ProtonApiFactory.RefreshConfig,
+        deleteAllContactsFor: suspend (Account) -> Int,
+        removeAndroidAccount: suspend (Account) -> Boolean
+    ): LogoutOrchestrator {
         val apis = ProtonApiFactory(
             config = ProtonApiConfig(),
-            session = session,
+            session = refreshConfig.mutableSession,
             refreshConfig = refreshConfig,
             humanVerificationTokens = SecretStoreHumanVerificationSource(secretStore)
         )
         val db = DatabaseFactory.create(appContext)
-        val applier = BatchApplier(provider)
         return LogoutOrchestrator(
             authApi = apis.auth,
             secretStore = secretStore,
-            session = session,
+            session = refreshConfig.mutableSession,
             contactMapDao = db.contactMapDao(),
             outboxDao = db.outboxDao(),
             syncStateDao = db.syncStateDao(),
             userPreferences = SharedPreferencesUserPreferences(appContext),
-            deleteAllContactsFor = { account ->
-                withContext(Dispatchers.IO) { applier.deleteAllForAccount(account) }
-            },
+            deleteAllContactsFor = deleteAllContactsFor,
             removeAndroidAccount = removeAndroidAccount
         )
     }

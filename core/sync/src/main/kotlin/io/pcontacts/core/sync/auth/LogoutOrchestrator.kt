@@ -15,6 +15,7 @@ import io.pcontacts.core.storage.db.dao.ContactMapDao
 import io.pcontacts.core.storage.db.dao.OutboxDao
 import io.pcontacts.core.storage.db.dao.SyncStateDao
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Per plan §5 + §17 task 19. End-to-end logout in five steps:
@@ -103,17 +104,7 @@ class LogoutOrchestrator(
 
         // 3) Clear Room mapping + per-account sync state + outbox + the
         //    account's sync bookkeeping in the preferences.
-        try {
-            contactMapDao.deleteAll()
-            outboxDao.deleteAll()
-            syncStateDao.delete(account.name)
-            userPreferences.clearSyncState()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (t: Throwable) {
-            logger.error(t) { "clear Room mapping failed" }
-            errors += LOGOUT_ERR_ROOM
-        }
+        clearSyncState(account.name, errors)
 
         // 4) SecretStore wipe + Keystore alias deletion + session clear.
         //    Mandatory: on failure the account stays so the user can retry.
@@ -156,7 +147,67 @@ class LogoutOrchestrator(
         )
     }
 
+    /**
+     * The Android account was removed outside the app (the system's account settings), so no
+     * sign-out ran: the session stayed valid and the secrets and mappings stayed on the device
+     * (review 2026-12-24). What is on the device goes first, the secrets before anything else;
+     * the session is revoked afterwards with what [session] still holds in memory, for at most
+     * [revokeTimeoutMillis], because the caller may be a broadcast receiver on a short clock.
+     * The contacts are not touched: the Contacts provider removes the rows of an account that
+     * is gone. [accountName] is null when the caller does not know which account it was.
+     * Returns the steps that failed.
+     */
+    suspend fun wipeAfterAccountRemoval(
+        accountName: String?,
+        revokeTimeoutMillis: Long = REVOKE_TIMEOUT_MILLIS
+    ): List<String> {
+        val errors = ArrayList<String>(3)
+        try {
+            secretStore.logout()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            logger.error(t) { "SecretStore.logout() failed after the account was removed" }
+            errors += LOGOUT_ERR_SECRETSTORE
+        }
+        clearSyncState(accountName, errors)
+        if (session.uid() != null && !revokeWithin(revokeTimeoutMillis)) {
+            logger.warn { "the removed account's session was not revoked; it expires on its own" }
+            errors += LOGOUT_ERR_REVOKE
+        }
+        session.clear()
+        logger.info { "wipe after account removal done errors=${errors.size}" }
+        return errors
+    }
+
+    private suspend fun revokeWithin(timeoutMillis: Long): Boolean = withTimeoutOrNull(timeoutMillis) {
+        try {
+            authApi.revoke()
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            logger.warn(t) { "server-side revoke failed" }
+            false
+        }
+    } ?: false
+
+    private suspend fun clearSyncState(accountName: String?, errors: MutableList<String>) {
+        try {
+            contactMapDao.deleteAll()
+            outboxDao.deleteAll()
+            accountName?.let { syncStateDao.delete(it) }
+            userPreferences.clearSyncState()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            logger.error(t) { "clear Room mapping failed" }
+            errors += LOGOUT_ERR_ROOM
+        }
+    }
+
     companion object {
+        private const val REVOKE_TIMEOUT_MILLIS = 5_000L
         const val LOGOUT_ERR_REVOKE = "revoke_failed"
         const val LOGOUT_ERR_CONTACTS = "contacts_delete_failed"
         const val LOGOUT_ERR_ROOM = "room_clear_failed"

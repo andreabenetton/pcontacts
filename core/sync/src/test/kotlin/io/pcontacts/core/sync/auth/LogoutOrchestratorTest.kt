@@ -20,9 +20,11 @@ import io.pcontacts.core.storage.InMemoryUserPreferences
 import io.pcontacts.core.storage.SecretStore
 import io.pcontacts.core.storage.SecretStoreWriteException
 import io.pcontacts.core.storage.db.dao.SyncStateDao
+import io.pcontacts.core.storage.db.entity.ContactMapEntity
 import io.pcontacts.core.storage.db.entity.SyncStateEntity
 import io.pcontacts.core.sync.contacts.WriteFakeContactMapDao
 import io.pcontacts.core.sync.contacts.WriteFakeOutboxDao
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,8 +48,13 @@ class LogoutOrchestratorTest {
     }
     private var accountRemovals = 0
 
-    private class FakeAuthApi(private val revokeFails: Boolean = false) : ProtonAuthApi {
+    private class FakeAuthApi(
+        private val revokeFails: Boolean = false,
+        private val revokeHangs: Boolean = false,
+        private val storeAtRevoke: SecretStore? = null
+    ) : ProtonAuthApi {
         var revoked = 0
+        var uidInStoreAtRevoke: String? = null
         override suspend fun createSession(): SessionResponse = error("unused")
         override suspend fun getInfo(request: InfoRequest): InfoResponse = error("unused")
         override suspend fun auth(request: AuthRequest): AuthResponse = error("unused")
@@ -55,6 +62,8 @@ class LogoutOrchestratorTest {
         override suspend fun refresh(request: RefreshRequest): RefreshResponse = error("unused")
         override suspend fun revoke() {
             if (revokeFails) throw IOException("offline")
+            if (revokeHangs) awaitCancellation()
+            uidInStoreAtRevoke = storeAtRevoke?.uid()
             revoked++
         }
     }
@@ -70,6 +79,10 @@ class LogoutOrchestratorTest {
         override fun logout() = throw SecretStoreWriteException("logout")
     }
 
+    private val contactMap = WriteFakeContactMapDao()
+    private val syncState = FakeSyncStateDao()
+    private var contactDeletes = 0
+
     private fun orchestrator(
         authApi: FakeAuthApi = FakeAuthApi(),
         secretStore: SecretStore = InMemorySecretStore().apply { setUid("uid-1") }
@@ -77,11 +90,14 @@ class LogoutOrchestratorTest {
         authApi = authApi,
         secretStore = secretStore,
         session = session,
-        contactMapDao = WriteFakeContactMapDao(),
+        contactMapDao = contactMap,
         outboxDao = WriteFakeOutboxDao(),
-        syncStateDao = FakeSyncStateDao(),
+        syncStateDao = syncState,
         userPreferences = prefs,
-        deleteAllContactsFor = { 3 },
+        deleteAllContactsFor = {
+            contactDeletes++
+            3
+        },
         removeAndroidAccount = {
             accountRemovals++
             true
@@ -143,4 +159,60 @@ class LogoutOrchestratorTest {
         assertEquals(0, prefs.syncProgressTotal)
         assertEquals(6L, prefs.syncIntervalHours)
     }
+
+    @Test fun an_account_removed_outside_the_app_leaves_no_secret_no_mapping_and_no_session() = runTest {
+        // Review 2026-12-24: removing the account in Android's settings ran no sign-out, so the
+        // session stayed valid and the secrets and mappings stayed on the device.
+        val store = InMemorySecretStore().apply { setUid("uid-1") }
+        val api = FakeAuthApi(storeAtRevoke = store)
+        contactMap.upsert(sampleMappingRow())
+
+        val errors = orchestrator(api, store).wipeAfterAccountRemoval("user@proton.me")
+
+        assertTrue(errors.isEmpty())
+        assertNull(store.uid())
+        assertNull(contactMap.findByProtonId("c1"))
+        assertEquals(listOf("user@proton.me"), syncState.deleted)
+        assertEquals(1, api.revoked)
+        assertNull("the secrets were gone before the network was asked", api.uidInStoreAtRevoke)
+        assertNull(session.uid())
+        assertEquals(0L, prefs.lastSyncSuccessAtMillis)
+        assertEquals("the provider removes the rows of an account that is gone", 0, contactDeletes)
+        assertEquals(0, accountRemovals)
+    }
+
+    @Test fun a_revoke_that_does_not_answer_does_not_hold_up_the_wipe() = runTest {
+        val store = InMemorySecretStore().apply { setUid("uid-1") }
+
+        val errors = orchestrator(FakeAuthApi(revokeHangs = true), store)
+            .wipeAfterAccountRemoval(accountName = null, revokeTimeoutMillis = 50)
+
+        assertEquals(listOf(LogoutOrchestrator.LOGOUT_ERR_REVOKE), errors)
+        assertNull(store.uid())
+        assertNull(session.uid())
+        assertTrue("no account name, no per-account row to delete", syncState.deleted.isEmpty())
+    }
+
+    @Test fun a_secret_store_that_cannot_be_wiped_still_gets_the_rest_wiped() = runTest {
+        contactMap.upsert(sampleMappingRow())
+
+        val errors = orchestrator(secretStore = ThrowingSecretStore()).wipeAfterAccountRemoval("user@proton.me")
+
+        assertEquals(listOf(LogoutOrchestrator.LOGOUT_ERR_SECRETSTORE), errors)
+        assertNull(contactMap.findByProtonId("c1"))
+        assertNull(session.uid())
+    }
+
+    private fun sampleMappingRow() = ContactMapEntity(
+        protonContactId = "c1",
+        protonUid = null,
+        androidRawContactId = 1L,
+        modifyTime = 1L,
+        contentHash = "h",
+        isVerified = true,
+        deleted = false,
+        syncStatus = ContactMapEntity.Status.CLEAN,
+        lastError = null,
+        lastSyncedAt = 1L
+    )
 }
