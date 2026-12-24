@@ -82,6 +82,14 @@ interface UserPreferences {
      */
     var syncProblemsNotified: Int
 
+    /**
+     * When the user last confirmed, in the app, that a large batch of deletions made on the
+     * phone goes to Proton too (ADR-0017, 2026-12-24); 0 when never. Deletions queued up to
+     * that moment are sent; later ones are judged anew. Part of the sync state: a sign-out
+     * clears it.
+     */
+    var bulkDeleteApprovedAtMillis: Long
+
     /** Whether the user acknowledged the OS-apps contact-access notice ("Got it"). */
     var systemContactsNoticeDismissed: Boolean
 

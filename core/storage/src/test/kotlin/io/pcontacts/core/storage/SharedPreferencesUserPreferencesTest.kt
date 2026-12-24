@@ -113,6 +113,13 @@ class SharedPreferencesUserPreferencesTest {
     }
 
     @Test
+    fun bulkDeleteApprovedAt_defaults_zero_and_round_trips() {
+        assertEquals(0L, prefs().bulkDeleteApprovedAtMillis)
+        prefs().bulkDeleteApprovedAtMillis = 1_700_000_000_300L
+        assertEquals(1_700_000_000_300L, prefs().bulkDeleteApprovedAtMillis)
+    }
+
+    @Test
     fun clearSyncState_resets_sync_fields_and_keeps_device_preferences() {
         prefs().lastSyncSuccessAtMillis = 1_700_000_000_000L
         prefs().lastSyncRunAtMillis = 1_700_000_000_500L
@@ -122,6 +129,7 @@ class SharedPreferencesUserPreferencesTest {
         prefs().syncProgressPhase = "sending"
         prefs().syncProgressDone = 5
         prefs().syncProgressTotal = 9
+        prefs().bulkDeleteApprovedAtMillis = 1_700_000_000_300L
         prefs().secretsStorageUpgraded = true
         prefs().syncIntervalHours = 6L
         prefs().systemContactsNoticeDismissed = true
@@ -138,6 +146,7 @@ class SharedPreferencesUserPreferencesTest {
         assertNull(prefs().syncProgressPhase)
         assertEquals(0, prefs().syncProgressDone)
         assertEquals(0, prefs().syncProgressTotal)
+        assertEquals("the next account confirms its own deletions", 0L, prefs().bulkDeleteApprovedAtMillis)
         assertEquals(6L, prefs().syncIntervalHours)
         assertEquals(true, prefs().systemContactsNoticeDismissed)
     }
