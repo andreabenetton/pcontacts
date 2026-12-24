@@ -571,6 +571,36 @@ class ContactWriteEngineTest {
         assertEquals(OutboxEntity.OpType.UPDATE, outbox.entries.values.single().opType)
     }
 
+    @Test fun an_edit_changed_back_after_its_push_is_seen_as_a_change_and_sent() = runTest {
+        // Review 2026-12-24: the mapping kept the hash of the pulled state after a push, so a
+        // contact changed back to that state read as unchanged and the pull undid the user.
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        val pulled = sampleContact("ct-1")
+        val pulledRow = DecryptedContactToRow.convert(pulled)!!.copy(sourceId = "ct-1")
+        val editedRow = DecryptedContactToRow.convert(pulled.copy(notes = listOf("local edit")))!!
+            .copy(sourceId = "ct-1")
+        contactMap.upsert(sampleMapping("ct-1", rawId = 100L).copy(contentHash = EmailSyncHash.compute(pulledRow)))
+        val rows = mutableMapOf(100L to editedRow)
+        val engine = newEngine(
+            outbox = outbox,
+            contactMap = contactMap,
+            dirtyContacts = listOf(DirtyContact(100L, "ct-1", isDirty = true, isDeleted = false)),
+            contactRows = rows,
+            serverContacts = mapOf("ct-1" to pulled),
+            bases = mapOf("ct-1" to pulled)
+        )
+        assertEquals(1, engine.detectChanges(testAccount))
+        assertEquals(1, engine.push().updated)
+        assertEquals(EmailSyncHash.compute(editedRow), contactMap.findByProtonId("ct-1")!!.contentHash)
+
+        // Before any pull records the contact, the user puts it back as it was.
+        rows[100L] = pulledRow
+
+        assertEquals(1, engine.detectChanges(testAccount))
+        assertEquals(OutboxEntity.OpType.UPDATE, outbox.findLive("ct-1")!!.opType)
+    }
+
     @Test fun detectChanges_skips_update_when_hash_matches() = runTest {
         val outbox = WriteFakeOutboxDao()
         val contactMap = WriteFakeContactMapDao()

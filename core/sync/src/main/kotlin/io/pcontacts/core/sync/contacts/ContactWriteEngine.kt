@@ -480,7 +480,7 @@ class ContactWriteEngine(
                 // now: a photo changed during the request must still read as a change, and it is
                 // queued by completeEntry (review 2026-11-17, F4).
                 MergeBaseCodec.save(mergeBases, id, payload, localPhotoHash = row.photo?.data?.let(PhotoHash::of))
-                markPendingPush(id, null)
+                recordPushed(id, pushedHash)
                 contactMapDao.markClean(id, clock())
                 WriteReport(pushed = 1, updated = 1)
             }
@@ -699,6 +699,18 @@ class ContactWriteEngine(
     /** Re-reads the mapping first: an upsert of a stale copy would overwrite the sealed base. */
     private suspend fun markPendingPush(id: String, hash: String?) {
         contactMapDao.findByProtonId(id)?.let { contactMapDao.upsert(it.copy(pendingPushHash = hash)) }
+    }
+
+    /**
+     * The update landed: nothing is pending, and the row as it was sent is what change detection
+     * compares with from now on. The hash used to stay that of the last pull until the next one,
+     * so a contact changed back to that state in between read as unchanged, was not sent, and
+     * the pull then put the pushed value back on the phone (review 2026-12-24).
+     */
+    private suspend fun recordPushed(id: String, pushedHash: String) {
+        contactMapDao.findByProtonId(id)?.let {
+            contactMapDao.upsert(it.copy(pendingPushHash = null, contentHash = pushedHash))
+        }
     }
 
     private suspend fun mergeForPush(

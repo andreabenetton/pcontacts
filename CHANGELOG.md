@@ -173,6 +173,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the app was stopped between them, a contact deleted on Proton could
   lose its mapping with nothing queued. The writes are now one
   transaction.
+- **An edit changed back right after it was sent is no longer lost.**
+  If a contact was edited, sent, and then put back as it was before
+  the next download recorded it, the second change was not noticed and
+  the download restored the first one. The app now remembers what it
+  sent.
 
 ### Internal
 
