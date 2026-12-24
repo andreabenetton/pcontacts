@@ -95,6 +95,14 @@ The sign-in screen shows these under the form:
 | Your account still uses an old sign-in format that pcontacts does not support. | Proton reports the account on sign-in version 0 to 2 `[V]`; pcontacts supports 3 and 4. | Sign in once at proton.me, which updates the account, then try again. |
 | Signed in, but your account's keys use an old format that pcontacts does not accept. | The account's key has no salt `[V]`. | Sign in once at proton.me, which updates the keys, then try again. |
 | Signed in, but this password does not open your account's encryption keys. | The password signed in but does not unlock the keys. | Sign in once at proton.me, then try again. |
+| Proton has blocked sign-in attempts for now (HTTP …, code …). | Proton's code 2028: sign-in for the account or the address is blocked for a while. | Do not retry; wait, and check that you can still sign in at proton.me. |
+| Proton asks for a verification that pcontacts cannot show yet (…). | Proton wants more than the captcha (a code sent to the recovery address, or approval from another device); known on accounts with Proton Sentinel ([#112](https://github.com/andreabenetton/pcontacts/issues/112)). | Do not keep retrying: repeated attempts may get the sign-in blocked. Report the line in brackets. |
+| This app version is no longer accepted by Proton. Please update pcontacts. | Proton refused the app's version, or the first request of the sign-in (HTTP 400 or 422). | Update pcontacts; if it is up to date, report the "Details:" line. |
+| The password was accepted, but the next step failed (…). | The sign-in went through, but fetching or opening the account's keys failed. | Try once more; if it repeats, report the line in brackets instead of retrying many times. |
+| Couldn't verify Proton's identity. Your connection may be intercepted; sign-in was stopped. | The signature on Proton's sign-in parameters did not verify against the key pinned in the app. | Try on another network. Do not sign in on one where this repeats. |
+| Server proof mismatch. Your connection may be intercepted. | The server did not prove that it knows the password. | As above. |
+| Internal SRP error. Try again or report this. | The sign-in computation failed on the phone. | Try again; report it if it repeats. |
+| Sign-in failed. Please try again. | Anything else, including an answer from Proton that could not be read or a failure to store the session on the phone. | Try again; report it if it repeats. |
 
 Up to version 2.5.0, every refusal of the sign-in read "Wrong username or
 password?" ([#81](https://github.com/andreabenetton/pcontacts/issues/81)).
@@ -103,8 +111,9 @@ password?" ([#81](https://github.com/andreabenetton/pcontacts/issues/81)).
 
 These never appear as a failed change:
 
-- **9001** `[V]`: Proton asks for a captcha. A notification, **Verification
-  required**, opens it.
+- **9001** `[V]`: Proton asks for a captcha. A notification, **Proton
+  verification required**, opens it (or explains what to do when Proton
+  sent no page).
 - **12087** `[V]`: a captcha answer was too old. The app drops it and asks
   again when Proton does.
 - **5003, 5004** `[V]`: Proton no longer accepts this version of the app.
@@ -117,6 +126,20 @@ These never appear as a failed change:
   The change stays queued and is sent again later, waiting longer each time
   (at most an hour).
 
+## Sign-out errors
+
+If a sign-out could not finish, Settings shows "Sign-out reported errors:"
+followed by one or more of these:
+
+| Code | What it means | What to do |
+|---|---|---|
+| `sync_still_running` | A running sync had not stopped after 10 seconds. Nothing was removed. | Tap **Sign out** again. |
+| `secretstore_wipe_failed` | The session keys could not be removed from the phone. The account is kept so the sign-out can be repeated. | Tap **Sign out** again; report it if it repeats. |
+| `contacts_delete_failed` | The Proton account's contacts could not be removed from the phone. The rest of the sign-out went on. | Android removes them with the account; if any remain, report it. |
+| `room_clear_failed` | The app's sync records could not be cleared. | Report it; clearing the app's storage in Android's settings removes them. |
+| `account_remove_failed` | The account entry could not be removed from Android's accounts. Its secrets are already gone. | Remove the account in Android's Settings → Accounts. |
+| `no_account` | There was no account to sign out. | Nothing. |
+
 ## Reporting a code
 
 Open an issue at
@@ -124,7 +147,9 @@ Open an issue at
 with:
 
 - the line below the sentence, for example `HTTP 400, Proton code 2060`
-  (for a sign-in, what the message shows in brackets);
+  (for a sign-in, what the message shows in brackets or on its
+  "Details:" line; to take a screenshot of it, first turn on **Allow
+  screenshots** in the ⋮ menu of the sign-in screen);
 - the app version (under the app name in pcontacts);
 - what kind of change it was: a new contact, an edit, a deletion, and which
   kind of detail changed (a phone number, a photo, a birthday).
