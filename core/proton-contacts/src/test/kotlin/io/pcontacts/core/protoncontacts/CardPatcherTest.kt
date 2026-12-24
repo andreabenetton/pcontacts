@@ -578,6 +578,23 @@ class CardPatcherTest {
         assertTrue(out.getValue(CardType.ENCRYPTED_AND_SIGNED).impps.isEmpty())
     }
 
+    @Test fun an_im_account_proton_spells_differently_from_the_phone_is_still_removed() {
+        // Review 2026-12-24: the phone gives back `yahoo` and `xmpp`; the card said `ymsgr` and
+        // `XMPP`, nothing matched, and the account came back on the next pull.
+        val withIms = encryptedCard.replace("END:VCARD", "IMPP:ymsgr:alice\nIMPP:XMPP:bob@x.example\nEND:VCARD")
+        val cards = carrier().map {
+            if (it.originalType == CardType.ENCRYPTED_AND_SIGNED) it.copy(plaintext = withIms) else it
+        }
+        val removed = listOf(
+            DecryptedIm(handle = "alice", protocol = "yahoo"),
+            DecryptedIm(handle = "bob@x.example", protocol = "xmpp")
+        )
+
+        val out = rendered(ContactPatch(imAccounts = ContactPatch.ListPatch(removed = removed)), cards)
+
+        assertTrue(out.getValue(CardType.ENCRYPTED_AND_SIGNED).impps.isEmpty())
+    }
+
     @Test fun shape_names_types_groups_and_parameters_but_no_values() {
         val shape = CardShape.of(CardType.SIGNED, signedCard)
         assertTrue(shape, shape.startsWith("SIGNED[") && shape.contains("item1.EMAIL;PREF") && shape.contains("UID"))

@@ -107,6 +107,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   session, a Proton error code, a stored secret that no longer opens) are
   now written to the system log, redacted like every other record. They
   were written nowhere.
+- An instant-messaging account that Proton stores under another name for
+  its protocol (`ymsgr` for Yahoo, `XMPP` in capitals) can be deleted on
+  the phone; it used to come back on the next sync.
 
 ### Internal
 

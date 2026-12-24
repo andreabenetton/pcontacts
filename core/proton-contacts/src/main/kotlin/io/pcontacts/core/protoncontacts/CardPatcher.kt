@@ -334,9 +334,14 @@ internal class CardPatcher(carrier: List<DecryptedCard>, private val fallbackUid
     }
 
     private fun applyIms(patch: ContactPatch.ListPatch<DecryptedIm>) {
-        fun key(i: Impp) = "${i.uri?.schemeSpecificPart}|${i.uri?.scheme}"
+        // By protocol, not by Proton's spelling of it: the phone keeps the protocol, so a removal
+        // names `yahoo` where the card says `ymsgr`, and `xmpp` where it says `XMPP`.
+        fun key(i: Impp) = "${i.uri?.schemeSpecificPart}|${canonicalImScheme(i.uri?.scheme)}"
         val all = { cards.flatMap { it.vcard.impps } }
-        patch.removed.forEach { im -> all().filter { key(it) == ContactPatch.imKey(im) }.forEach(::remove) }
+        patch.removed.forEach { im ->
+            val wanted = "${im.handle}|${canonicalImScheme(im.protocol)}"
+            all().filter { key(it) == wanted }.forEach(::remove)
+        }
         patch.added.forEach { im ->
             val scheme = im.protocol?.takeIf { it.isNotBlank() } ?: return@forEach
             imppOf(scheme, im.handle)?.let(encrypted.vcard::addImpp)
@@ -436,6 +441,19 @@ internal fun imppOf(scheme: String, handle: String): Impp? = try {
     Impp(URI(scheme, handle, null))
 } catch (_: URISyntaxException) {
     null
+}
+
+/**
+ * One name per IM protocol, in lower case, as a phone row gives it back (`ImProtocolMapper` in
+ * `:core:contacts-writer` reads these aliases as one protocol). A custom scheme is only
+ * lower-cased.
+ */
+internal fun canonicalImScheme(scheme: String?): String? = when (val lower = scheme?.lowercase()) {
+    "jabber" -> "xmpp"
+    "msnim" -> "msn"
+    "ymsgr" -> "yahoo"
+    "gtalk" -> "googletalk"
+    else -> lower
 }
 
 /** A pinned key or a sending preference of an email address. */
