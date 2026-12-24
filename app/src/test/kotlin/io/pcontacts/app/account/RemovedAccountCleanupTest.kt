@@ -8,8 +8,14 @@ import android.accounts.AccountManager
 import android.app.Application
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import io.pcontacts.app.sync.SyncRunGate
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -70,6 +76,36 @@ class RemovedAccountCleanupTest {
         onBroadcast(removed(), leftBehind = false)
 
         assertTrue(wiped.isEmpty())
+    }
+
+    @Test fun a_sync_that_outlives_the_wait_is_retired_and_the_wipe_runs_again_when_it_ends() = runBlocking {
+        // Review 2026-12-24 (H3): the wait's result was dropped, so what the run wrote after
+        // the wipe stayed for whoever signed in next.
+        val runStarted = CompletableDeferred<Unit>()
+        val runMayEnd = CompletableDeferred<Unit>()
+        var ticket: () -> Boolean = { true }
+        val run = launch(Dispatchers.IO) {
+            SyncRunGate.track {
+                ticket = SyncRunGate.ticket()
+                runStarted.complete(Unit)
+                // Work handed to another thread: it ends in its own time, cancelled or not.
+                withContext(NonCancellable) { runMayEnd.await() }
+            }
+        }
+        runStarted.await()
+
+        val job = RemovedAccountCleanup.start(app, "user@proton.me", wipe = wipe, syncStopTimeoutMillis = 50)
+        withTimeout(5_000) { while (wiped.isEmpty()) delay(10) }
+
+        assertFalse("the run's records are refused from the removal on", ticket())
+        assertEquals("the secrets go at once, under the run", 1, wiped.size)
+        assertFalse("and a sign-in still waits", job.isCompleted)
+
+        runMayEnd.complete(Unit)
+        withTimeout(5_000) { RemovedAccountCleanup.await() }
+        run.join()
+
+        assertEquals("what the run wrote meanwhile goes too", 2, wiped.size)
     }
 
     @Test fun a_sign_in_waits_for_the_wipe_and_a_failed_wipe_does_not_stop_it() = runBlocking {

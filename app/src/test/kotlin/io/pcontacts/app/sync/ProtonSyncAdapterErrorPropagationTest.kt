@@ -78,6 +78,32 @@ class ProtonSyncAdapterErrorPropagationTest {
     }
 
     @Test
+    fun a_run_whose_account_was_removed_records_no_result_and_no_error() {
+        // Review 2026-12-24 (H3): the wipe revokes the session under the run, which then ended
+        // as "sign in again" for an account that no longer existed.
+        val prefs = InMemoryUserPreferences()
+        val refused = adapter(prefs) { _, _, _ ->
+            SyncRunGate.retire()
+            throw SessionRevokedException(httpStatus = 401)
+        }
+        val completed = adapter(prefs) { _, _, _ ->
+            SyncRunGate.retire()
+            WriteReport() to SyncReport(totalServer = 0, inserted = 0, updated = 0, deleted = 0, unchanged = 0)
+        }
+        val syncResult = SyncResult()
+
+        refused.onPerformSync(account, extras, authority, provider, syncResult)
+        completed.onPerformSync(account, extras, authority, provider, syncResult)
+
+        assertEquals(0L, syncResult.stats.numAuthExceptions)
+        assertNull(prefs.lastSyncErrorCode)
+        assertEquals("no run is recorded", 0L, prefs.lastSyncRunAtMillis)
+        val notifications = ApplicationProvider.getApplicationContext<Application>()
+            .getSystemService(NotificationManager::class.java)
+        assertTrue(shadowOf(notifications).allNotifications.isEmpty())
+    }
+
+    @Test
     fun a_run_the_system_stops_is_neither_a_failure_nor_an_error() {
         val prefs = InMemoryUserPreferences()
         val adapter = adapter(prefs) { _, _, _ -> throw InterruptedException() }

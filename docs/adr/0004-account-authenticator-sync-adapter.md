@@ -1,6 +1,6 @@
 # ADR-0004: System integration — AccountAuthenticator + SyncAdapter, with WorkManager fallback
 
-- **Status:** Accepted (amended 2026-12-24 three times)
+- **Status:** Accepted (amended 2026-12-24 four times)
 - **Date:** 2026-05-22
 - **Deciders:** project owner
 
@@ -132,3 +132,26 @@ against a live observer, and local changes are found by the scan at the start of
   which removes them with the account.
 - Besides the secrets, the mappings and the outbox it empties the adjustment notes and the
   cookies of Proton's verification page (ADR-0019).
+
+## Amendment (2026-12-24, fourth): a sync never outlives its account's records
+
+The second amendment waited up to three seconds for a running sync and then wiped whatever the
+outcome. A second review of 2.7.0 (2026-12-24) pointed out that the wait's result was dropped:
+a run still at work wrote its last records after the wipe, and they stayed for whoever signed in
+next (ADR-0029, rule 4). The removal now goes in this order (`RemovedAccountCleanup`,
+`SyncRunGate`):
+
+1. **The run is retired.** A counter kept by `SyncRunGate` moves on and the run is cancelled. The
+   run took a ticket against that counter when it started; `ContactWriteEngine` asks it inside
+   the transaction of a held delete and before it records a create Proton accepted (the one
+   write a cancelled run still makes), and refuses once it no longer holds. The counter lives
+   in memory: the app is one process, and a run does not outlive it.
+2. **The wipe runs after at most three seconds**, under a run that has not ended if need be: the
+   secrets and the session must not stay.
+3. **If the run had not ended, the wipe runs again when it has.** A sign-in waits for this, as
+   it already waited for the first wipe, so no account is stored while the old run can write.
+4. **The run's ending is not recorded.** Reports, an error code, a "sign in again" notification:
+   nothing is written for an account that is gone.
+
+`[A]` Android stops the sync of an account it removes; the app no longer depends on it, since it
+cancels the run itself.

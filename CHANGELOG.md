@@ -90,6 +90,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   file could ask for a bitmap of gigabytes and end the sync. Photos
   are now decoded at no more than 2048 px, and one that still does not
   fit is skipped.
+- **A sync can no longer leave records behind for an account that was
+  removed.** When the account was removed in Android's settings while
+  a sync ran, pcontacts waited three seconds and wiped its data
+  whether or not the sync had ended; what the sync wrote afterwards
+  stayed for the next sign-in. The sync is now cancelled, what it
+  would still record is refused, and the wipe runs again once the
+  sync has ended; a sign-in waits for that (ADR-0029, ADR-0004).
 
 ### Fixed
 

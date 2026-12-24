@@ -57,7 +57,8 @@ class ProtonSyncAdapter(
     internal val syncRunner: suspend (Context, ContentProviderClient, Account) -> Pair<WriteReport, SyncReport> =
         { ctx, prov, acct ->
             val writeLogger = RedactingLogger(tag = "ContactWrite", sink = io.pcontacts.app.logging.AndroidLogcatSink())
-            val (writeEngine, readEngine) = SyncBootstrap.createBidirectionalEngines(ctx, prov, writeLogger)
+            val (writeEngine, readEngine) =
+                SyncBootstrap.createBidirectionalEngines(ctx, prov, writeLogger, SyncRunGate.ticket())
             val wr = writeEngine.run {
                 detectChanges(acct)
                 push(acct)
@@ -101,9 +102,7 @@ class ProtonSyncAdapter(
             logger.warn { "contacts Settings init failed — continuing sync" }
         }
         try {
-            val (writeReport, readReport) = runBlocking {
-                SyncRunGate.track { syncRunner(this@ProtonSyncAdapter.context, provider, account) }
-            }
+            val (writeReport, readReport) = runForItsAccount(provider, account)
             syncResult.stats.numInserts += readReport.inserted.toLong()
             syncResult.stats.numUpdates += (readReport.updated + writeReport.updated).toLong()
             syncResult.stats.numDeletes += (readReport.deleted + writeReport.deleted).toLong()
@@ -123,6 +122,9 @@ class ProtonSyncAdapter(
             val manual = extras.getBoolean(ContentResolver.SYNC_EXTRAS_MANUAL, false)
             announceProblems(writeReport, readReport, manual)
             announceHeldDeletes(writeReport.heldDeletes, manual)
+        } catch (e: RunOfRemovedAccount) {
+            val ending = e.cause?.javaClass?.simpleName ?: "completed"
+            logger.warn { "sync ended ($ending) after its account was removed; nothing is recorded" }
         } catch (e: CancellationException) {
             // A cancelled run (the framework's onSyncCanceled) is neither a failure nor a run.
             throw e
@@ -179,6 +181,27 @@ class ProtonSyncAdapter(
             userPreferences.syncProgressTotal = 0
         }
     }
+
+    /**
+     * The run, for as long as its account exists. Once the account is removed under it
+     * ([SyncRunGate.retire]) the run is cancelled, and whatever it ends with — reports, a refused
+     * session, a cancellation — is [RunOfRemovedAccount]: no result, error code or notification
+     * is recorded for an account that is gone (ADR-0029, rule 4).
+     */
+    private fun runForItsAccount(provider: ContentProviderClient, account: Account): Pair<WriteReport, SyncReport> {
+        val accountIsThere = SyncRunGate.ticket()
+        val ending = try {
+            val reports = runBlocking { SyncRunGate.track { syncRunner(context, provider, account) } }
+            if (accountIsThere()) return reports
+            null
+        } catch (e: Exception) {
+            if (accountIsThere()) throw e
+            e
+        }
+        throw RunOfRemovedAccount(ending)
+    }
+
+    private class RunOfRemovedAccount(ending: Exception?) : RuntimeException(ending)
 
     /**
      * A failed run Android may retry: an I/O failure to the framework, [code] for the Sync card.

@@ -10,6 +10,7 @@ import android.content.Intent
 import io.pcontacts.app.logging.AndroidLogcatSink
 import io.pcontacts.app.sync.SyncRunGate
 import io.pcontacts.app.verification.CaptchaWebData
+import io.pcontacts.core.logging.Logger
 import io.pcontacts.core.logging.RedactingLogger
 import io.pcontacts.core.sync.AuthBootstrap
 import kotlinx.coroutines.CancellationException
@@ -68,19 +69,21 @@ internal object RemovedAccountCleanup {
         context: Context,
         accountName: String?,
         leftBehind: (Context) -> Boolean = { true },
-        wipe: suspend (Context, String?) -> List<String> = ::wipeStoredAccount
+        wipe: suspend (Context, String?) -> List<String> = ::wipeStoredAccount,
+        syncStopTimeoutMillis: Long = SYNC_STOP_TIMEOUT_MILLIS
     ): Job {
         val previous = last
         val job = scope.launch {
             previous?.join()
             val logger = RedactingLogger(tag = "AccountRemoved", sink = AndroidLogcatSink())
             try {
-                val signedIn = AccountManager.get(context).getAccountsByType(PROTON_ACCOUNT_TYPE).isNotEmpty()
-                if (signedIn || !leftBehind(context)) return@launch
-                // A run the framework is still stopping must not write mappings back after the wipe.
-                SyncRunGate.awaitIdle(SYNC_STOP_TIMEOUT_MILLIS)
+                if (signedIn(context) || !leftBehind(context)) return@launch
+                // The removed account's run is stopped, and what it still records is refused.
+                SyncRunGate.retire()
+                val stopped = SyncRunGate.awaitIdle(syncStopTimeoutMillis)
                 val errors = wipe(context, accountName)
                 logger.warn { "wiped what a removed account left behind; failed steps=$errors" }
+                if (!stopped) wipeAgainAfterTheRun(context, accountName, wipe, logger)
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
@@ -90,6 +93,28 @@ internal object RemovedAccountCleanup {
         last = job
         return job
     }
+
+    /**
+     * A run outlived the wait, so the wipe went ahead under it (the secrets must not stay). What
+     * that run wrote meanwhile goes once its work has really ended; a sign-in waits for this
+     * ([await]). The wait was dropped before, and the run's last writes stayed for whoever
+     * signed in next (review 2026-12-24, ADR-0029).
+     */
+    private suspend fun wipeAgainAfterTheRun(
+        context: Context,
+        accountName: String?,
+        wipe: suspend (Context, String?) -> List<String>,
+        logger: Logger
+    ) {
+        logger.warn { "a sync outlived the removal of its account; wiping again when it has ended" }
+        SyncRunGate.awaitIdle(Long.MAX_VALUE)
+        if (signedIn(context)) return
+        val errors = wipe(context, accountName)
+        logger.warn { "wiped again after the removed account's sync ended; failed steps=$errors" }
+    }
+
+    private fun signedIn(context: Context): Boolean =
+        AccountManager.get(context).getAccountsByType(PROTON_ACCOUNT_TYPE).isNotEmpty()
 
     /** Suspends until no wipe is running. */
     suspend fun await() {
