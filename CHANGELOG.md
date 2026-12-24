@@ -10,6 +10,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **"Sign out" is available while a sync is running.** The button was
+  greyed out whenever a sync was in progress or about to start, so a sync
+  that kept failing and being retried by Android kept the user from
+  signing out for a while. Signing out now stops a running sync first and
+  removes the account's data only once that sync has really ended (#121).
+
 ## [2.7.0] - 2026-12-24
 
 ### Changed

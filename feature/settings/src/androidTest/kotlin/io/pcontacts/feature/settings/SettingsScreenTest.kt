@@ -169,6 +169,30 @@ class SettingsScreenTest {
         assertTrue(signedOutCalled)
     }
 
+    /** A sync that keeps failing and retrying used to keep "Sign out" greyed out (issue #121). */
+    @Test
+    fun sign_out_stays_available_while_a_sync_runs() {
+        var signOutCalls = 0
+        val vm = viewModel(
+            signOut = {
+                signOutCalls++
+                SettingsActionResult.Success()
+            }
+        )
+        composeRule.setContent {
+            SettingsScreen(vm, SettingsActions(onSignedOut = {}))
+        }
+        vm.updateSyncRunning(true)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Sync now").assertIsNotEnabled()
+        composeRule.onNodeWithText("Sign out").performScrollTo().assertIsEnabled().performClick()
+        confirmSignOut()
+        composeRule.waitForIdle()
+
+        assertEquals(1, signOutCalls)
+    }
+
     private fun confirmSignOut() {
         composeRule.onNode(hasText("Sign out") and hasAnyAncestor(isDialog())).performClick()
     }

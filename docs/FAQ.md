@@ -192,7 +192,9 @@ alone, apart from the provider cleanup described in the first question.
 
 Local edits in the Proton account that were not sent yet are lost with the
 rows. The sync card shows pending and failed changes before you sign out;
-run "Sync now" and let the card reach "Up to date" first.
+run "Sync now" and let the card reach "Up to date" first. Signing out
+while a sync is running stops that sync first; what it had not sent yet
+is lost the same way.
 
 ## Why did 2.0 ask me to sign in again and download everything?
 

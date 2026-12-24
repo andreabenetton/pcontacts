@@ -125,7 +125,9 @@ fun SettingsScreen(
             AdvisoryCheckSection(viewModel, actions)
 
             SectionHeader(R.string.settings_section_account)
-            SignOutButton(enabled = !busy, onSignOut = viewModel::triggerSignOut)
+            // Not `busy`: a sync that keeps failing and retrying must not lock the user in (issue
+            // #121). The host stops a running sync before it wipes anything.
+            SignOutButton(enabled = !actionInFlight, onSignOut = viewModel::triggerSignOut)
             ContributeSection()
             Spacer(Modifier.height(24.dp))
             // The same statement the sign-in screen makes, so it is on screen once signed in too.
