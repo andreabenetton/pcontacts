@@ -65,6 +65,8 @@ class LogoutOrchestrator(
     private val deleteAllContactsFor: suspend (Account) -> Int,
     /** Removes the Android Account; returns true on success. */
     private val removeAndroidAccount: suspend (Account) -> Boolean,
+    /** Empties `proton_adjustment`: its rows name contacts of the account that is leaving. */
+    private val clearAdjustments: suspend () -> Unit = {},
     private val logger: Logger = RedactingLogger(tag = "Logout", sink = NoOpSink)
 ) {
 
@@ -197,6 +199,7 @@ class LogoutOrchestrator(
             contactMapDao.deleteAll()
             outboxDao.deleteAll()
             accountName?.let { syncStateDao.delete(it) }
+            clearAdjustments()
             userPreferences.clearSyncState()
         } catch (e: CancellationException) {
             throw e

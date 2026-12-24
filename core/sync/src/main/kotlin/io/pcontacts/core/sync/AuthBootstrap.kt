@@ -163,7 +163,8 @@ object AuthBootstrap {
             syncStateDao = db.syncStateDao(),
             userPreferences = SharedPreferencesUserPreferences(appContext),
             deleteAllContactsFor = deleteAllContactsFor,
-            removeAndroidAccount = removeAndroidAccount
+            removeAndroidAccount = removeAndroidAccount,
+            clearAdjustments = db.protonAdjustmentDao()::deleteAll
         )
     }
 }

@@ -82,6 +82,7 @@ class LogoutOrchestratorTest {
     private val contactMap = WriteFakeContactMapDao()
     private val syncState = FakeSyncStateDao()
     private var contactDeletes = 0
+    private var adjustmentClears = 0
 
     private fun orchestrator(
         authApi: FakeAuthApi = FakeAuthApi(),
@@ -101,8 +102,18 @@ class LogoutOrchestratorTest {
         removeAndroidAccount = {
             accountRemovals++
             true
-        }
+        },
+        clearAdjustments = { adjustmentClears++ }
     )
+
+    @Test fun the_adjustment_notes_go_with_the_account_on_both_ways_out() = runTest {
+        // Review 2026-12-24: proton_adjustment kept the leaving account's contact ids.
+        orchestrator().logout(account)
+        assertEquals(1, adjustmentClears)
+
+        orchestrator().wipeAfterAccountRemoval(account.name)
+        assertEquals(2, adjustmentClears)
+    }
 
     @Test fun happy_path_runs_every_step_and_is_successful() = runTest {
         val api = FakeAuthApi()
