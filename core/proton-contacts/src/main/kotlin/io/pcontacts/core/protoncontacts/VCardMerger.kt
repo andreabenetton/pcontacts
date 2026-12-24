@@ -9,6 +9,8 @@ import ezvcard.parameter.AddressType
 import ezvcard.parameter.EmailType
 import ezvcard.parameter.ImppType
 import ezvcard.parameter.TelephoneType
+import ezvcard.property.Categories
+import ezvcard.property.ProductId
 import ezvcard.property.Uid
 import io.pcontacts.core.logging.Logger
 import io.pcontacts.core.logging.NoOpSink
@@ -38,6 +40,7 @@ internal class VCardMerger(
 
         val merged = VCard()
         var malformed = 0
+        var unsignedContent = 0
 
         for (card in decrypted) {
             val fragment = try {
@@ -57,19 +60,23 @@ internal class VCardMerger(
                 }
                 merged.addProperty(property)
             }
+            val unsigned = card.originalType == CardType.CLEAR_TEXT || card.originalType == CardType.ENCRYPTED
+            val saysSomething = fragment.properties.any { it !is Uid && it !is Categories && it !is ProductId }
+            if (unsigned && saysSomething) unsignedContent += 1
         }
 
         if (malformed > 0) {
             logger.warn { "$malformed malformed fragment(s) in contact $protonContactId; merged what we could" }
         }
 
-        return project(protonContactId, decrypted, merged)
+        return project(protonContactId, decrypted, merged, unsignedContent)
     }
 
     private fun project(
         protonContactId: String,
         sourceCards: List<DecryptedCard>,
-        merged: VCard
+        merged: VCard,
+        unsignedContent: Int
     ): DecryptedContact {
         val vCardUid: String? = merged.uid?.value?.takeIf { it.isNotBlank() }
         val structuredName = projectStructuredName(merged)
@@ -113,7 +120,12 @@ internal class VCardMerger(
         val signedCards = sourceCards.filter {
             it.originalType == CardType.SIGNED || it.originalType == CardType.ENCRYPTED_AND_SIGNED
         }
-        val unverified = signedCards.count { !it.verified }
+        // Beside a signed card, an unsigned card that says more than its categories is content no
+        // signature covers: anyone who can write to the account could have put it there. `[V]`
+        // WebClients `constants.ts` keeps only CATEGORIES in the CLEAR_TEXT card; `[A]` no Proton
+        // client writes more into an unsigned card of a signed contact (review 2026-12-24).
+        val uncovered = if (signedCards.isEmpty()) 0 else unsignedContent
+        val unverified = signedCards.count { !it.verified } + uncovered
 
         return DecryptedContact(
             protonContactId = protonContactId,

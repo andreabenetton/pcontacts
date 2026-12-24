@@ -175,7 +175,58 @@ class VCardMergerTest {
         )
         assertTrue(out.signed)
         assertFalse(out.verified)
-        assertEquals(1, out.unverifiedCardCount)
+        // The failed card, and the unsigned card that says something beside it.
+        assertEquals(2, out.unverifiedCardCount)
+    }
+
+    @Test fun an_unsigned_card_with_content_beside_a_valid_signed_card_leaves_the_contact_unverified() {
+        // Review 2026-12-24: the signed cards verify, and the unsigned one may have been added by
+        // anyone who can write to the account. Its content is kept, the contact is not vouched for.
+        for (type in listOf(CardType.CLEAR_TEXT, CardType.ENCRYPTED)) {
+            val out = merger.merge(
+                protonContactId = "c1",
+                decrypted = listOf(
+                    card(CardType.SIGNED, "BEGIN:VCARD\nVERSION:4.0\nFN:Alice\nUID:u1\nEND:VCARD"),
+                    card(CardType.ENCRYPTED_AND_SIGNED, "BEGIN:VCARD\nVERSION:4.0\nTEL:+1555\nEND:VCARD"),
+                    card(type, "BEGIN:VCARD\nVERSION:4.0\nCATEGORIES:Family\nEMAIL:planted@example.com\nEND:VCARD")
+                )
+            )
+
+            assertTrue(out.signed)
+            assertFalse("$type", out.verified)
+            assertEquals(1, out.unverifiedCardCount)
+            assertEquals(listOf("planted@example.com"), out.emails.map { it.address })
+        }
+    }
+
+    @Test fun a_clear_card_with_only_categories_beside_valid_signed_cards_stays_verified() {
+        // What Proton's client writes: CATEGORIES, and nothing else, in the clear. A UID there
+        // is dropped on read and counts for nothing.
+        val out = merger.merge(
+            protonContactId = "c1",
+            decrypted = listOf(
+                card(CardType.SIGNED, "BEGIN:VCARD\nVERSION:4.0\nFN:Alice\nUID:u1\nEND:VCARD"),
+                card(CardType.CLEAR_TEXT, "BEGIN:VCARD\nVERSION:4.0\nPRODID:x\nUID:stray\nCATEGORIES:Family\nEND:VCARD")
+            )
+        )
+
+        assertTrue(out.verified)
+        assertEquals(0, out.unverifiedCardCount)
+        assertEquals("u1", out.protonUid)
+    }
+
+    @Test fun unsigned_cards_with_content_and_no_signed_card_are_unsigned_not_failed() {
+        val out = merger.merge(
+            protonContactId = "c1",
+            decrypted = listOf(
+                card(CardType.CLEAR_TEXT, "BEGIN:VCARD\nVERSION:4.0\nFN:Auto\nEMAIL:auto@example.com\nEND:VCARD"),
+                card(CardType.ENCRYPTED, "BEGIN:VCARD\nVERSION:4.0\nNOTE:n\nEND:VCARD")
+            )
+        )
+
+        assertFalse(out.signed)
+        assertFalse(out.verified)
+        assertEquals(0, out.unverifiedCardCount)
     }
 
     @Test fun structured_name_drives_fullName_when_FN_is_missing() {

@@ -53,6 +53,14 @@ import java.net.URI
  * card and anything else to the encrypted one. `UID` is never minted
  * anew while a card carries one; a second one is dropped, as the merger
  * drops it on read.
+ *
+ * Key fields (`KEY`, `X-PM-*`) are taken over only from a card that
+ * carries a signature. In a CLEAR_TEXT or unsigned ENCRYPTED card nobody
+ * vouched for them and `[V]` Proton's client does not read them there
+ * (WebClients `getPublicKeysVcardHelper.ts` at 680c96c takes pinned keys
+ * from the SIGNED card alone); moving them into the signed card would
+ * have the user's key vouch for a pinned key the user never saw. They
+ * are left out of what is sent (review 2026-12-24, ADR-0017).
  */
 internal class CardPatcher(carrier: List<DecryptedCard>, private val fallbackUid: String) {
 
@@ -62,6 +70,8 @@ internal class CardPatcher(carrier: List<DecryptedCard>, private val fallbackUid
     val cards: MutableList<Card> = carrier.map { card ->
         val parsed = Ezvcard.parse(card.plaintext).first()
             ?: error("carrier card unparsable type=${card.originalType}")
+        val unsigned = card.originalType == CardType.CLEAR_TEXT || card.originalType == CardType.ENCRYPTED
+        if (unsigned) parsed.properties.filter { it.isKeyField() }.forEach { parsed.removeProperty(it) }
         val type = if (card.originalType == CardType.ENCRYPTED) CardType.ENCRYPTED_AND_SIGNED else card.originalType
         Card(type, parsed)
     }.toMutableList()
@@ -109,8 +119,7 @@ internal class CardPatcher(carrier: List<DecryptedCard>, private val fallbackUid
 
     /** `[V]` constants.ts SIGNED_FIELDS: fn, uid, email and the per-email key fields (`KEY`, `X-PM-*`). */
     private fun VCardProperty.belongsToSignedCard(): Boolean =
-        this is FormattedName || this is Uid || this is Email || this is Key ||
-            (this is RawProperty && propertyName.startsWith("X-PM-", ignoreCase = true))
+        this is FormattedName || this is Uid || this is Email || isKeyField()
 
     fun apply(patch: ContactPatch) {
         patch.fullName?.let { applyFullName(it.to) }
@@ -420,3 +429,7 @@ internal class CardPatcher(carrier: List<DecryptedCard>, private val fallbackUid
             tokens.map { it.lowercase() }.filter { it in own }.toSet()
     }
 }
+
+/** A pinned key or a sending preference of an email address. */
+private fun VCardProperty.isKeyField(): Boolean =
+    this is Key || (this is RawProperty && propertyName.startsWith("X-PM-", ignoreCase = true))

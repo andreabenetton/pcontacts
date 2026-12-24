@@ -469,6 +469,78 @@ class CardPatcherTest {
         assertEquals("Saved", out.getValue(CardType.ENCRYPTED_AND_SIGNED).structuredName.family)
     }
 
+    @Test fun key_fields_in_an_unsigned_card_are_not_moved_into_the_signed_card() {
+        // Review 2026-12-24: anyone who can write to the account can add an unsigned card. Its
+        // KEY, in the group of an email of the signed card, used to be moved into the signed
+        // card and signed with the user's key on the next edit: a pinned key the user never saw.
+        val planted = """
+            BEGIN:VCARD
+            VERSION:4.0
+            CATEGORIES:Family
+            item2.KEY;PREF=1:data:application/pgp-keys;base64,QVRUQUNLRVI=
+            item2.X-PM-ENCRYPT:true
+            item2.X-PM-SIGN:true
+            END:VCARD
+        """.trimIndent()
+        for (type in listOf(CardType.CLEAR_TEXT, CardType.ENCRYPTED)) {
+            val out = rendered(
+                ContactPatch(notes = ContactPatch.Change(listOf("Keep me", "New note"))),
+                carrier().take(2) + DecryptedCard(type, planted, verified = true)
+            )
+
+            val signed = out.getValue(CardType.SIGNED)
+            assertEquals("only the key the signed card held: $type", listOf("item1"), signed.keys.map { it.group })
+            assertTrue(signed.extendedProperties.none { it.group == "item2" })
+            assertTrue(out.values.none { card -> card.keys.any { it.group == "item2" } })
+            assertTrue(out.values.none { card -> card.extendedProperties.any { it.group == "item2" } })
+            assertEquals("true", signed.getExtendedProperty("X-PM-ENCRYPT").value)
+        }
+    }
+
+    @Test fun key_fields_of_a_contact_that_was_never_signed_are_not_signed_either() {
+        // An edit signs such a contact (ADR-0017, 2026-11-17): its name and email, which the
+        // user sees on the phone, not a key that was in force nowhere.
+        val unsigned = """
+            BEGIN:VCARD
+            VERSION:4.0
+            FN:auto@example.com
+            UID:proton-auto
+            item1.EMAIL;PREF=1:auto@example.com
+            item1.KEY;PREF=1:data:application/pgp-keys;base64,QVRUQUNLRVI=
+            item1.X-PM-ENCRYPT:true
+            END:VCARD
+        """.trimIndent()
+        val out = rendered(
+            ContactPatch(fullName = ContactPatch.Change("Auto Saved")),
+            listOf(DecryptedCard(CardType.CLEAR_TEXT, unsigned, verified = true))
+        )
+
+        val signed = out.getValue(CardType.SIGNED)
+        assertEquals("auto@example.com", signed.emails.single().value)
+        assertEquals("proton-auto", signed.uid.value)
+        assertTrue(out.values.all { it.keys.isEmpty() })
+        assertTrue(out.values.all { card -> card.extendedProperties.none { it.propertyName.startsWith("X-PM-") } })
+    }
+
+    @Test fun key_fields_of_a_signed_card_stay_even_when_they_sit_in_the_encrypted_one() {
+        val encryptedWithKey = """
+            BEGIN:VCARD
+            VERSION:4.0
+            NOTE:Keep me
+            item2.KEY;PREF=1:data:application/pgp-keys;base64,U0lHTkVE
+            END:VCARD
+        """.trimIndent()
+        val out = rendered(
+            ContactPatch(notes = ContactPatch.Change(listOf("Keep me", "New note"))),
+            listOf(
+                DecryptedCard(CardType.SIGNED, signedCard, verified = true),
+                DecryptedCard(CardType.ENCRYPTED_AND_SIGNED, encryptedWithKey, verified = true)
+            )
+        )
+
+        assertEquals(setOf("item1", "item2"), out.getValue(CardType.SIGNED).keys.map { it.group }.toSet())
+    }
+
     @Test fun shape_names_types_groups_and_parameters_but_no_values() {
         val shape = CardShape.of(CardType.SIGNED, signedCard)
         assertTrue(shape, shape.startsWith("SIGNED[") && shape.contains("item1.EMAIL;PREF") && shape.contains("UID"))

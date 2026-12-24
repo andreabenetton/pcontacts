@@ -5,7 +5,7 @@
 
 # ADR-0017: Bidirectional sync — scope and policies
 
-- **Status:** Accepted (amended 2026-09-22 twice, 2026-10-01, 2026-10-07, 2026-10-14 twice, 2026-10-15 three times, 2026-11-17 — see *Amendments* at the end)
+- **Status:** Accepted (amended 2026-09-22 twice, 2026-10-01, 2026-10-07, 2026-10-14 twice, 2026-10-15 three times, 2026-11-17, 2026-12-24 — see *Amendments* at the end)
 - **Date:** 2026-05-24
 - **Deciders:** project owner
 - **Related:** ADR-0006 (MVP read-only), ADR-0007 (client-side decrypt), ADR-0008 (Room mapping), ADR-0009 (secrets storage), ADR-0010 (ContactsContract write strategy), ADR-0014 (modulus pinning), ADR-0018 (at-rest protection of the merge base)
@@ -797,3 +797,48 @@ Validation: `DecryptedContactJsonTest` (a version 2 base without a
 digest, one with a digest, version 3 telling the two states apart) and
 `ContactWriteEngineTest.a_photo_removed_before_the_update_from_2_6_0_is_not_put_back_without_asking`
 (review of 2026-11-18, roadmap item).
+
+## Amendment (2026-12-24): what no signature covers is not signed along with an edit
+
+The amendment of 2026-11-17 looks at the cards meant to be signed. A
+contact whose signed cards all verify can still hold an unsigned card
+(CLEAR_TEXT or ENCRYPTED) with content of its own, and anyone who can
+write to the account without the user's keys can add one. Choice 2C
+normalises the carrier before every update: it moved that card's `KEY`
+and `X-PM-*` fields into the signed card and its other fields into the
+encrypted one, and the update signed both with the user's key. An
+unrelated edit on the phone could thus put a pinned key, and "encrypt to
+it", in force for an email address. Reproduced against the built module
+before the fix.
+
+Two rules now:
+
+- **Key fields come from signed cards only.** `KEY` and `X-PM-*` in a
+  CLEAR_TEXT or unsigned ENCRYPTED card are left out of what is sent,
+  also for a contact that was never signed and for "Use phone version".
+  `[V]` Proton's client takes pinned keys from the SIGNED card alone
+  (WebClients `getPublicKeysVcardHelper.ts` at 680c96c), so nothing that
+  was in force is lost.
+- **A signed contact with an unsigned card that says something is not
+  verified.** Beside a signed card, an unsigned card holding more than
+  `CATEGORIES` counts as one more card that did not verify, in
+  `is_verified` and on the Sync card. `PRODID` does not count, nor a
+  `UID`, which is dropped on read. `[V]` `constants.ts` keeps only
+  `CATEGORIES` in the clear card; `[A]` no Proton client writes more
+  into an unsigned card of a signed contact. If one does, its contacts
+  read as not verified: the cautious side.
+
+Not changed: a contact with no signed card at all is still signed by an
+edit (2026-11-17), now without key fields. Key fields in a signed card
+whose signature failed still go out with a "Use phone version" the user
+chose; the dialog does not show them.
+
+Validation: `CardPatcherTest` — key fields of a planted CLEAR_TEXT or
+ENCRYPTED card reach no card that is sent while the signed card's own
+key stays; a never-signed contact is signed without its key fields; key
+fields in a verified encrypted card still move to the signed card.
+`VCardMergerTest` — an unsigned card with content beside valid signed
+cards leaves the contact unverified, a clear card with only categories
+does not, and unsigned cards alone are "not signed" (review of
+2026-12-24). Not validated live: needs an account whose copy holds such
+a card.

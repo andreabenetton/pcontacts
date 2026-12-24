@@ -14,7 +14,9 @@ import kotlinx.serialization.Transient
  * compile time.
  *
  * `verified` is true iff the contact has at least one SIGNED /
- * ENCRYPTED_AND_SIGNED card and every such card verified successfully;
+ * ENCRYPTED_AND_SIGNED card, every such card verified successfully and
+ * no unsigned card beside them says more than its categories
+ * (`unverifiedCardCount` counts both kinds; review 2026-12-24);
  * [signed] tells an unsigned contact from one whose signature failed. The flag lands in
  * `contact_map.is_verified` (ADR-0008) so a future settings screen can
  * surface "X contacts could not be verified" without exposing which.
