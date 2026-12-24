@@ -196,6 +196,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   had been described in the project's rules but never written; both run on
   every push. Two modules' unit tests were missing from the CI run and
   have been added.
+- **The release job no longer leaves its token on disk.** The checkout
+  of the tag-triggered release workflow kept the job's write-capable
+  token in `.git/config` for the whole Gradle build, readable by every
+  build script and dependency. It is not persisted any more.
 
 ## [2.7.0] - 2026-12-24
 
