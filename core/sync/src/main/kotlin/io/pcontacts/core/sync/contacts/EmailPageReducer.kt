@@ -11,7 +11,7 @@ import io.pcontacts.core.proton.api.contacts.ContactEmailDto
  * each group to the `ContactRow` the email-only engine writes. One
  * Proton contact can have many emails; we emit ALL of them, with
  * the primary at position 0 (the writer interprets position 0 as
- * IS_SUPER_PRIMARY per ContactsContractOps).
+ * IS_PRIMARY per ContactsContractOps).
  *
  * Primary-pick order ([V] from packages/shared/lib/contacts/properties.ts):
  * Defaults DESC, then Order ASC.
