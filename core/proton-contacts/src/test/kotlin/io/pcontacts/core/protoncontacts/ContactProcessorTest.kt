@@ -76,6 +76,27 @@ class ContactProcessorTest {
         assertEquals(0, out.unverifiedCardCount)
     }
 
+    @Test fun a_card_of_an_unknown_type_is_recorded_on_the_contact_it_was_left_out_of() {
+        // Review 2026-12-24 (M3): the card was skipped without a trace, and an update then sent
+        // the contact back without it.
+        val signed = "BEGIN:VCARD\nVERSION:4.0\nFN:Alice Doe\nEND:VCARD"
+        val crypto: CardCryptoOp = { CardCryptoOutcome(plaintext = signed, verified = true) }
+        val processor = ContactProcessor(ContactDecrypter(crypto))
+        val contact = ContactDto(
+            id = "c1",
+            cards = listOf(
+                ContactCardDto(type = 2, data = signed, signature = "sig-1"),
+                ContactCardDto(type = 7, data = "something newer", signature = "sig-2")
+            )
+        )
+
+        val out = processor.process(contact)
+
+        assertEquals("Alice Doe", out.fullName)
+        assertEquals(listOf(7), out.unknownCardTypes)
+        assertTrue(processor.process(contact.copy(cards = contact.cards.take(1))).unknownCardTypes.isEmpty())
+    }
+
     @Test fun signature_failure_on_a_SIGNED_card_propagates_to_contact_verified_false() {
         val crypto: CardCryptoOp = { req ->
             when (req) {

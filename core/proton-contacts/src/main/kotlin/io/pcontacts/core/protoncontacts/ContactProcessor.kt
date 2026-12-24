@@ -21,6 +21,7 @@ class ContactProcessor(
 
     fun process(contact: ContactDto): DecryptedContact {
         val decrypted = decrypter.decryptCards(contact.cards)
-        return merger.merge(protonContactId = contact.id, decrypted = decrypted)
+        val unknown = contact.cards.map { it.type }.filter { CardType.fromWire(it) == null }
+        return merger.merge(protonContactId = contact.id, decrypted = decrypted).copy(unknownCardTypes = unknown)
     }
 }

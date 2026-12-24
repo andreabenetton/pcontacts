@@ -49,6 +49,11 @@ import kotlinx.serialization.Transient
  * [cards] are the decrypted server cards this contact was projected
  * from — the carrier an update is patched onto ([ContactSerializer]).
  * Heap only, never serialised.
+ *
+ * [unknownCardTypes] are the wire `Type` values of server cards this
+ * build does not know and therefore left unread. An update would send
+ * the contact back without them, so a contact that has any is not
+ * written to (ADR-0029, rule 6). Heap only.
  */
 @Serializable
 data class DecryptedContact(
@@ -80,7 +85,8 @@ data class DecryptedContact(
     val signed: Boolean = true,
     val cardCount: Int,
     val unverifiedCardCount: Int,
-    @Transient val cards: List<DecryptedCard> = emptyList()
+    @Transient val cards: List<DecryptedCard> = emptyList(),
+    @Transient val unknownCardTypes: List<Int> = emptyList()
 ) {
     companion object {
         fun empty(protonContactId: String) = DecryptedContact(

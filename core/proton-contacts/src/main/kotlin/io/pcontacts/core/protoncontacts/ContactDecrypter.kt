@@ -23,7 +23,8 @@ import io.pcontacts.core.proton.api.contacts.ContactCardDto
  *   - SIGNED and ENCRYPTED_AND_SIGNED must produce a valid signature;
  *     a missing or failing signature yields verified=false but the
  *     plaintext is retained (a downgrade-resistant warning beats data loss).
- *   - An unknown wire `Type` is logged (count only) and skipped.
+ *   - An unknown wire `Type` is logged (count only) and skipped; [ContactProcessor] records
+ *     its type on the contact, which is then not written to.
  */
 class ContactDecrypter(
     private val cryptoOp: CardCryptoOp,
