@@ -39,7 +39,7 @@ class PendingDeleteCancellerTest {
     @Test fun with_the_tombstone_still_present_the_row_is_restored_and_the_mapping_untouched() = runTest {
         pendingDelete()
 
-        val restored = cancelPendingDelete(contactMap, outbox, "ct-1") { 1 }
+        val restored = cancelPendingDelete(contactMap, outbox, "ct-1", now = 10L) { 1 }
 
         assertTrue(restored)
         assertNull(outbox.findLive("ct-1"))
@@ -49,7 +49,7 @@ class PendingDeleteCancellerTest {
     @Test fun with_the_tombstone_already_purged_the_next_pull_recreates_the_contact() = runTest {
         pendingDelete()
 
-        val restored = cancelPendingDelete(contactMap, outbox, "ct-1") { 0 }
+        val restored = cancelPendingDelete(contactMap, outbox, "ct-1", now = 10L) { 0 }
 
         assertFalse(restored)
         assertNull(outbox.findLive("ct-1"))
@@ -64,7 +64,7 @@ class PendingDeleteCancellerTest {
         pendingDelete()
         var queuedAtRestore: Int? = null
 
-        cancelPendingDelete(contactMap, outbox, "ct-1") {
+        cancelPendingDelete(contactMap, outbox, "ct-1", now = 10L) {
             queuedAtRestore = outbox.findLive("ct-1")?.opType
             1
         }
@@ -77,7 +77,7 @@ class PendingDeleteCancellerTest {
         pendingDelete()
 
         val thrown = runCatching {
-            cancelPendingDelete(contactMap, outbox, "ct-1") { throw RemoteException("no provider") }
+            cancelPendingDelete(contactMap, outbox, "ct-1", now = 10L) { throw RemoteException("no provider") }
         }.exceptionOrNull()
 
         assertTrue(thrown is RemoteException)
@@ -89,7 +89,7 @@ class PendingDeleteCancellerTest {
         pendingDelete()
         outbox.enqueue("ct-1", OutboxEntity.OpType.UPDATE, "v2:new", 6L) // the edit already cancelled the delete
 
-        cancelPendingDelete(contactMap, outbox, "ct-1") { 1 }
+        cancelPendingDelete(contactMap, outbox, "ct-1", now = 10L) { 1 }
 
         assertEquals(OutboxEntity.OpType.UPDATE, outbox.findLive("ct-1")!!.opType)
     }

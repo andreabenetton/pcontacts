@@ -5,7 +5,7 @@
 
 # ADR-0017: Bidirectional sync — scope and policies
 
-- **Status:** Accepted (amended 2026-09-22 three times, 2026-10-01, 2026-10-07, 2026-10-14 twice, 2026-10-15 three times, 2026-11-17, 2026-11-18 four times, 2026-12-24 six times, 2026-12-27 — see *Amendments* at the end)
+- **Status:** Accepted (amended 2026-09-22 three times, 2026-10-01, 2026-10-07, 2026-10-14 twice, 2026-10-15 three times, 2026-11-17, 2026-11-18 four times, 2026-12-24 six times, 2026-12-27 twice — see *Amendments* at the end)
 - **Date:** 2026-05-24
 - **Deciders:** project owner
 - **Related:** ADR-0006 (MVP read-only), ADR-0007 (client-side decrypt), ADR-0008 (Room mapping), ADR-0009 (secrets storage), ADR-0010 (ContactsContract write strategy), ADR-0014 (modulus pinning), ADR-0018 (at-rest protection of the merge base)
@@ -986,3 +986,40 @@ moves ModifyTime on an edit; observed live 2026-12-27
 CreateTime, stays: the phone's leftovers go, and the next pull brings the contact to the phone as
 any contact made elsewhere. `[U]` whether a change of group membership alone moves ModifyTime.
 The times are in seconds, so an edit made in the second of the create would not show.
+
+## Amendment (2026-12-27, second): the hold on a large batch is recorded per deletion, and an approval names its deletions
+
+The third amendment of 2026-12-24 held more than 10 deletions due at once, and released them by
+storing the time of the confirmation: "every deletion queued up to then goes". Both halves let
+deletions out that the user had not been asked about (review of the released 2.8.0, 2026-12-27):
+
+- **The hold was counted again on every run.** With 11 held, cancelling one left 10, which is no
+  batch: the other ten went out on the next sync with no confirmation. "Keep all" cancels the
+  deletions one by one, so a stop after the first did the same.
+- **The confirmation covered more than was shown.** A deletion still in its grace hour when the
+  user confirmed, or queued between the list being read and the tap, was "queued up to then":
+  it went out when its hour ended, even as part of a second batch of more than 10.
+
+Decision, stricter than the third amendment and replacing its two sentences on the stored time:
+
+- **A held deletion says so on its outbox row** (`OutboxEntity.HELD_DELETE`). The run that holds
+  a batch records it, and so does "Keep", before it takes its own deletion out of the batch. A
+  held deletion stays held, however few are left, until the user approves it or keeps the
+  contact.
+- **An approval names the outbox rows it was shown** (`BulkDeleteGuard.approve`,
+  `OutboxEntity.APPROVED_DELETE`). A row not named, not held, or replaced since by a new deletion
+  of the same contact is not approved. An approved deletion goes through the usual check before
+  it is sent (2026-10-01, 2026-12-24 fifth).
+- The count is over the due deletions not yet approved, held ones included: three more coming
+  due next to eight held ones make eleven, and are held with them.
+- A "Delete anyway" from a conflict dialog still counts as one and is held with the batch. Once
+  approved it is checked like the others, so where Proton's copy still cannot be compared the
+  app asks again.
+- The stored time of the last confirmation (`bulkDeleteApprovedAtMillis`) is gone. A deletion
+  confirmed under 2.8.0 and still queued at the update counts as not yet approved.
+
+Validation: `BulkDeleteHoldTest` (a batch stays held after one cancellation and after a "Keep
+all" stopped at its first contact; an approval covers the rows shown and neither a younger batch
+nor a row that was not held), `OutboxHeldDeletesTest` (the marks on the real database, more ids
+than one statement binds), `SettingsViewModelHeldDeletesTest` (the screen approves the rows it
+shows as held). Not validated on a device.

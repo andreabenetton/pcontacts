@@ -362,7 +362,6 @@ object SyncBootstrap {
         context: Context,
         runIsCurrent: () -> Boolean
     ): ContactWriteEngine {
-        val prefs = SharedPreferencesUserPreferences(context.applicationContext)
         val dirtyReader = DirtyContactReader(provider)
         val dataReader = RawContactDataReader(provider)
         val dirtyClearer = DirtyFlagClearer(provider)
@@ -374,7 +373,7 @@ object SyncBootstrap {
             contactMapDao = db.contactMapDao(),
             logger = logger,
             mergeBases = mergeBases,
-            bulkDeleteApprovedAt = { prefs.bulkDeleteApprovedAtMillis },
+            holdBulkDeletes = true,
             inTransaction = { block -> db.withTransaction { block() } },
             runIsCurrent = runIsCurrent,
             readDirtyContacts = { account ->
@@ -433,7 +432,8 @@ object SyncBootstrap {
     suspend fun cancelPendingDelete(context: Context, account: Account, protonContactId: String): Boolean {
         val appContext = context.applicationContext
         val db = DatabaseFactory.create(appContext)
-        return cancelPendingDelete(db.contactMapDao(), db.outboxDao(), protonContactId) { id ->
+        val now = System.currentTimeMillis()
+        return cancelPendingDelete(db.contactMapDao(), db.outboxDao(), protonContactId, now) { id ->
             restoreTombstone(appContext, account, id)
         }
     }

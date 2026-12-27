@@ -115,10 +115,10 @@ class ContactWriteEngine(
     /** Values conformed to Proton's editor rules in a change Proton took, often none (ADR-0017, 2026-10-15). */
     private val recordAdjustments: suspend (protonContactId: String, Set<ProtonAdjustment>) -> Unit = { _, _ -> },
     /**
-     * When the user last confirmed a large batch of deletions ([BulkDeleteGuard]). The default
-     * confirms everything, for callers that have nobody to ask (tests of other paths).
+     * Whether a large batch of deletions waits for the user ([BulkDeleteGuard]). Off by default,
+     * for callers that have nobody to ask (tests of other paths).
      */
-    private val bulkDeleteApprovedAt: () -> Long = { Long.MAX_VALUE },
+    private val holdBulkDeletes: Boolean = false,
     /**
      * Runs the database writes of one decision as one transaction, so a process stopped between
      * them leaves none of them behind (ADR-0029). The default runs them as they come, for tests.
@@ -344,8 +344,7 @@ class ContactWriteEngine(
 
         val now = clock()
         // Counted over every queued deletion, as the Settings card counts them: one waiting for a retry counts too.
-        val held = BulkDeleteGuard.held(outboxDao.listPendingDeletes(), now, bulkDeleteApprovedAt())
-            .mapTo(HashSet()) { it.id }
+        val held = heldDeletes(now)
         if (held.isNotEmpty()) logger.warn { "push: ${held.size} deletions held until confirmed in the app" }
         val sending = survivors.count { it.id !in held && !(it.opType == OutboxEntity.OpType.DELETE && inGrace(it, now)) }
         if (sending > 0) onProgress(SyncPhase.SENDING, 0, sending)
@@ -371,6 +370,10 @@ class ContactWriteEngine(
 
         return results.fold(WriteReport(heldDeletes = held.size)) { acc, r -> acc + r }
     }
+
+    /** The queued deletions that wait for the user; the hold is recorded on each (ADR-0017, 2026-12-27). */
+    private suspend fun heldDeletes(now: Long): Set<Long> =
+        if (holdBulkDeletes) BulkDeleteGuard.hold(outboxDao, now).mapTo(HashSet()) { it.id } else emptySet()
 
     private suspend fun pushEntry(
         entry: OutboxEntity,

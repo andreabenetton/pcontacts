@@ -4002,6 +4002,18 @@ internal class WriteFakeOutboxDao : OutboxDao {
     override suspend fun countQuarantined(): Int = entries.values.count { it.quarantined }
     override suspend fun listPendingDeletes(): List<OutboxEntity> =
         entries.values.filter { it.opType == OutboxEntity.OpType.DELETE && !it.quarantined }
+
+    override suspend fun holdUpToOneStatementOfDeletes(ids: List<Long>) =
+        remark(ids, from = setOf("", OutboxEntity.CONFIRMED_DELETE), to = OutboxEntity.HELD_DELETE)
+
+    override suspend fun approveUpToOneStatementOfHeldDeletes(ids: List<Long>) =
+        remark(ids, from = setOf(OutboxEntity.HELD_DELETE), to = OutboxEntity.APPROVED_DELETE)
+
+    private fun remark(ids: List<Long>, from: Set<String>, to: String) {
+        ids.mapNotNull { entries[it] }
+            .filter { it.opType == OutboxEntity.OpType.DELETE && !it.quarantined && it.payloadHash in from }
+            .forEach { entries[it.id] = it.copy(payloadHash = to) }
+    }
 }
 
 internal class WriteFakeContactMapDao : ContactMapDao {

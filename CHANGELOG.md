@@ -14,6 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A large batch of deletions could be sent without your confirmation.**
+  More than 10 deletions at once wait until you confirm them, but the app
+  counted them again at every sync: after you kept one contact of a batch
+  of 11, or when "Keep all" was interrupted after its first contact, the
+  remaining ten no longer counted as a batch and were deleted on Proton.
+  And "Delete on Proton" also released deletions you had not been shown:
+  ones still in their one-hour wait, or made a moment before the tap. A
+  held deletion now stays held until you decide about it, and a
+  confirmation covers exactly the deletions listed when you gave it.
 - **A contact you chose to keep could still be deleted on Proton.** After
   "Keep Proton's version" for a contact deleted on the phone, "Keep" on a
   pending deletion or "Discard" on a failed one, the app recorded the

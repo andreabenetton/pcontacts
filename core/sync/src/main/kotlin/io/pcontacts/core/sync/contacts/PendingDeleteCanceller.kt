@@ -20,13 +20,19 @@ import io.pcontacts.core.storage.db.entity.OutboxEntity
  * nothing queued, the next run queued its delete again, and an hour later the contact the user
  * had kept was deleted on Proton. [restoreTombstones] throws when the contacts cannot be
  * reached, and nothing is changed then (review 2026-12-27).
+ *
+ * Before anything, a large batch this deletion is part of is recorded as held at [now]
+ * ([BulkDeleteGuard.hold]): the other deletions stay held when this one is gone, and when a
+ * "Keep all" is stopped partway.
  */
 internal suspend fun cancelPendingDelete(
     contactMapDao: ContactMapDao,
     outboxDao: OutboxDao,
     protonContactId: String,
+    now: Long,
     restoreTombstones: suspend (protonContactId: String) -> Int
 ): Boolean {
+    BulkDeleteGuard.hold(outboxDao, now)
     val restored = restoreTombstones(protonContactId)
     outboxDao.findLive(protonContactId)
         ?.takeIf { it.opType == OutboxEntity.OpType.DELETE }

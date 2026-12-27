@@ -35,7 +35,6 @@ class BulkDeleteHoldTest {
     private suspend fun push(
         outbox: WriteFakeOutboxDao,
         api: WriteFakeApi = WriteFakeApi(),
-        approvedAt: Long = 0L,
         now: Long = afterGrace
     ): WriteReport = ContactWriteEngine(
         contactsApi = api,
@@ -49,7 +48,7 @@ class BulkDeleteHoldTest {
             }
         },
         fetchServerContact = { unchanged(it) },
-        bulkDeleteApprovedAt = { approvedAt },
+        holdBulkDeletes = true,
         clock = { now }
     ).push()
 
@@ -82,12 +81,74 @@ class BulkDeleteHoldTest {
     @Test fun the_held_deletions_go_once_the_user_has_confirmed_them() = runTest {
         val api = WriteFakeApi()
         val outbox = outboxOf(*Array(11) { delete(it + 1) })
+        push(outbox, api)
 
-        val report = push(outbox, api, approvedAt = afterGrace - 1)
+        BulkDeleteGuard.approve(outbox, outbox.entries.keys.toList(), afterGrace)
+        val report = push(outbox, api)
 
         assertEquals(0, report.heldDeletes)
         assertEquals(11, report.deleted)
         assertTrue(outbox.entries.isEmpty())
+    }
+
+    @Test fun a_held_batch_stays_held_when_one_of_its_deletions_is_cancelled() = runTest {
+        // Review 2026-12-27 (B): counted again on the next run, ten was no batch, and they went.
+        val api = WriteFakeApi()
+        val outbox = outboxOf(*Array(11) { delete(it + 1) })
+        push(outbox, api)
+
+        outbox.deleteById(outbox.entries.keys.first())
+        val report = push(outbox, api)
+
+        assertEquals(10, report.heldDeletes)
+        assertNull("none of the ten is sent unasked", api.lastDeleteRequest)
+        assertEquals(10, outbox.entries.size)
+    }
+
+    @Test fun a_keep_all_stopped_after_its_first_contact_leaves_the_rest_held() = runTest {
+        // No run had recorded the hold yet: the Settings card showed it from the count alone.
+        val api = WriteFakeApi()
+        val outbox = outboxOf(*Array(11) { delete(it + 1) })
+
+        cancelPendingDelete(WriteFakeContactMapDao(), outbox, "ct-1", afterGrace) { 1 }
+        val report = push(outbox, api)
+
+        assertEquals(10, report.heldDeletes)
+        assertNull(api.lastDeleteRequest)
+    }
+
+    @Test fun an_approval_covers_the_deletions_shown_and_no_other() = runTest {
+        // The eleven shown are approved while eleven more are still in their grace hour.
+        val young = afterGrace - 5
+        val outbox = outboxOf(*Array(11) { delete(it + 1) }, *Array(11) { delete(it + 30, createdAt = young) })
+        val shown = BulkDeleteGuard.hold(outbox, afterGrace).map { it.id }
+        assertEquals(11, shown.size)
+
+        BulkDeleteGuard.approve(outbox, shown, afterGrace)
+        val sent = push(outbox)
+        val later = push(outbox, now = young + ContactWriteEngine.GRACE_PERIOD_MS + 1)
+
+        assertEquals(11, sent.deleted)
+        assertEquals("the younger eleven were never shown: they wait for their own answer", 11, later.heldDeletes)
+        assertEquals(0, later.deleted)
+    }
+
+    @Test fun an_approval_does_not_cover_a_row_that_was_not_held() = runTest {
+        val outbox = outboxOf(*Array(3) { delete(it + 1) })
+
+        BulkDeleteGuard.approve(outbox, outbox.entries.keys.toList(), afterGrace)
+
+        assertTrue(outbox.entries.values.all { it.payloadHash == "" })
+    }
+
+    @Test fun a_delete_anyway_counts_as_one_of_the_batch_and_is_held_with_it() = runTest {
+        val confirmed = delete(40).copy(payloadHash = OutboxEntity.CONFIRMED_DELETE)
+        val outbox = outboxOf(*Array(10) { delete(it + 1) }, confirmed)
+
+        val report = push(outbox)
+
+        assertEquals(11, report.heldDeletes)
+        assertTrue(outbox.entries.values.all { it.payloadHash == OutboxEntity.HELD_DELETE })
     }
 
     @Test fun ten_deletions_go_without_a_question() = runTest {
@@ -100,10 +161,13 @@ class BulkDeleteHoldTest {
     }
 
     @Test fun a_confirmation_does_not_cover_deletions_made_after_it() = runTest {
-        val later = queuedAt + 10
-        val outbox = outboxOf(*Array(11) { delete(it + 1, createdAt = later) })
+        val outbox = outboxOf(*Array(11) { delete(it + 1) })
+        BulkDeleteGuard.approve(outbox, outbox.entries.keys.toList(), afterGrace)
+        push(outbox)
+        val later = afterGrace + 10
+        repeat(11) { outbox.insert(delete(it + 50, createdAt = later)) }
 
-        val report = push(outbox, approvedAt = queuedAt, now = later + ContactWriteEngine.GRACE_PERIOD_MS + 1)
+        val report = push(outbox, now = later + ContactWriteEngine.GRACE_PERIOD_MS + 1)
 
         assertEquals(11, report.heldDeletes)
     }
@@ -134,7 +198,7 @@ class BulkDeleteHoldTest {
         val due = List(10) { delete(it + 1) }
         val fresh = List(5) { delete(it + 20, createdAt = afterGrace - 5) }
 
-        assertTrue(BulkDeleteGuard.held(due + fresh, now = afterGrace, approvedAt = 0L).isEmpty())
-        assertEquals(11, BulkDeleteGuard.held(due + delete(11), now = afterGrace, approvedAt = 0L).size)
+        assertTrue(BulkDeleteGuard.held(due + fresh, now = afterGrace).isEmpty())
+        assertEquals(11, BulkDeleteGuard.held(due + delete(11), now = afterGrace).size)
     }
 }

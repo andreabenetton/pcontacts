@@ -99,3 +99,8 @@ fixed where it was found; the rules are unchanged.
   - the restore also reaches the row a mapping points at while it has no source id yet, which a
     lookup by source id missed; with no row restored, the provider holds no tombstone of the
     contact, and the refetch recreates it.
+- **Rules 1 and 3, for a large batch of deletions.** The hold on more than 10 deletions was
+  worked out again on every run and released by a stored time. A "Keep all" stopped after its
+  first contact left ten deletions that no longer counted as a batch, and they went out; an
+  approval covered deletions the user had not been shown. The hold is now recorded on each
+  deletion, and an approval names the deletions it covers (ADR-0017, 2026-12-27, second).
