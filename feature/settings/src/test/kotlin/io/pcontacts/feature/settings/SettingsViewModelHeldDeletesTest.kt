@@ -17,11 +17,13 @@ import org.junit.Test
 class SettingsViewModelHeldDeletesTest {
 
     /** Eleven held, one still in its grace hour. */
-    private fun heldBatch() = List(11) { PendingDelete("ct-$it", 1000L, held = true) } + PendingDelete("fresh", 9000L)
+    private fun heldBatch() =
+        List(11) { PendingDelete("ct-$it", 1000L, held = true, outboxId = it + 1L) } +
+            PendingDelete("fresh", 9000L, outboxId = FRESH_ROW)
 
     @Test fun confirming_a_held_batch_of_deletions_stores_the_confirmation_and_syncs() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        var confirmations = 0
+        val confirmations = mutableListOf<List<Long>>()
         var syncs = 0
         val cancelled = mutableListOf<String>()
         val vm = SettingsViewModel(
@@ -32,7 +34,7 @@ class SettingsViewModelHeldDeletesTest {
             signOut = { error("not used") },
             queryPendingDeletes = { heldBatch() },
             cancelDelete = { cancelled += it },
-            confirmHeldDeletes = { confirmations++ },
+            confirmHeldDeletes = { confirmations += it },
             scope = TestScope(dispatcher),
             workDispatcher = dispatcher
         )
@@ -41,7 +43,9 @@ class SettingsViewModelHeldDeletesTest {
         vm.confirmHeldDeletes()
         advanceUntilIdle()
 
-        assertEquals(1, confirmations)
+        // Review 2026-12-27 (B): the approval names the rows shown as held, not "all up to now".
+        val elevenHeldRows = listOf((1L..11L).toList())
+        assertEquals("without the one still in its grace hour", elevenHeldRows, confirmations)
         assertEquals(1, syncs)
         assertTrue("confirming cancels nothing", cancelled.isEmpty())
     }
@@ -72,5 +76,9 @@ class SettingsViewModelHeldDeletesTest {
         assertEquals("the deletion still in its grace hour is not touched", false, "fresh" in cancelled)
         assertEquals(0, confirmations)
         assertEquals(1, syncs)
+    }
+
+    private companion object {
+        const val FRESH_ROW = 99L
     }
 }

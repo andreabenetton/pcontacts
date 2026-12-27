@@ -86,7 +86,9 @@ data class PendingDelete(
     /** From the deleted row the provider still keeps; null once it is gone. */
     val displayName: String? = null,
     /** Due, but part of a batch too large to send without the user's confirmation (ADR-0017, 2026-12-24). */
-    val held: Boolean = false
+    val held: Boolean = false,
+    /** The outbox row of the deletion: what "Delete on Proton" approves is the rows it was shown. */
+    val outboxId: Long = 0L
 )
 
 /** Which outbound operation a quarantined change was carrying. */

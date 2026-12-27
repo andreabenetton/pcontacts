@@ -53,8 +53,11 @@ class SettingsViewModel(
     private val queryAdjustedContacts: suspend () -> List<AdjustedContact> = { emptyList() },
     private val dismissAdjustment: suspend (AdjustedContact) -> Unit = {},
     private val cancelDelete: suspend (String) -> Unit = {},
-    /** The user confirmed the deletions that were held as a batch: they go on the next sync. */
-    private val confirmHeldDeletes: suspend () -> Unit = {},
+    /**
+     * The user confirmed the held deletions shown, named by outbox row: they go on the next sync.
+     * A deletion queued or come due since the list was read is not among them (review 2026-12-27).
+     */
+    private val confirmHeldDeletes: suspend (outboxIds: List<Long>) -> Unit = {},
     private val resolveConflict: suspend (String, ConflictResolution) -> Unit = { _, _ -> },
     private val queryContactsAccessApps: suspend () -> List<ContactsAccessApp> = { emptyList() },
     private val querySystemContactsAccessApps: suspend () -> List<ContactsAccessApp> = { emptyList() },
@@ -394,8 +397,9 @@ class SettingsViewModel(
 
     /** "Delete on Proton" for a held batch of deletions (ADR-0017, 2026-12-24). */
     fun confirmHeldDeletes() {
+        val shown = _pendingDeletes.value.filter { it.held }.map { it.outboxId }
         scope.launch {
-            withContext(workDispatcher) { confirmHeldDeletes.invoke() }
+            withContext(workDispatcher) { confirmHeldDeletes.invoke(shown) }
             refreshSyncStatus()
             triggerSyncNow()
         }
