@@ -106,10 +106,6 @@ class SharedPreferencesUserPreferences(context: Context) : UserPreferences {
         get() = prefs.getLong(KEY_LAST_ADVISORY_CHECK_AT, 0L)
         set(value) { prefs.edit().putLong(KEY_LAST_ADVISORY_CHECK_AT, value).apply() }
 
-    override var bulkDeleteApprovedAtMillis: Long
-        get() = prefs.getLong(KEY_BULK_DELETE_APPROVED_AT, 0L)
-        set(value) { prefs.edit().putLong(KEY_BULK_DELETE_APPROVED_AT, value).apply() }
-
     override var advisoryResultJson: String?
         get() = prefs.getString(KEY_ADVISORY_RESULT, null)
         set(value) {
@@ -138,7 +134,6 @@ class SharedPreferencesUserPreferences(context: Context) : UserPreferences {
             .remove(KEY_SYNC_PROGRESS_DONE)
             .remove(KEY_SYNC_PROGRESS_TOTAL)
             .remove(KEY_SYNC_PROBLEMS_NOTIFIED)
-            .remove(KEY_BULK_DELETE_APPROVED_AT)
             .commit()
     }
 
@@ -159,7 +154,6 @@ class SharedPreferencesUserPreferences(context: Context) : UserPreferences {
         const val KEY_SYSTEM_CONTACTS_NOTICE_DISMISSED = "system_contacts_notice_dismissed"
         const val KEY_SYNC_PROBLEMS_NOTIFIED = "sync_problems_notified"
         const val KEY_SIGN_IN_SCREENSHOTS_ALLOWED = "sign_in_screenshots_allowed"
-        const val KEY_BULK_DELETE_APPROVED_AT = "bulk_delete_approved_at"
         const val KEY_SECRETS_STORAGE_UPGRADED = "secrets_storage_upgraded"
         const val KEY_VULNERABILITY_NOTICE_VERSION_CODE = "vulnerability_notice_version_code"
         const val KEY_ADVISORY_CHECK_ENABLED = "advisory_check_enabled"

@@ -23,7 +23,6 @@ class InMemoryUserPreferences : UserPreferences {
     override var syncProblemsNotified: Int = 0
     override var systemContactsNoticeDismissed: Boolean = false
     override var signInScreenshotsAllowed: Boolean = false
-    override var bulkDeleteApprovedAtMillis: Long = 0L
     override var secretsStorageUpgraded: Boolean = false
     override var vulnerabilityNoticeVersionCode: Int = 0
     override var advisoryCheckEnabled: Boolean = false
@@ -43,6 +42,5 @@ class InMemoryUserPreferences : UserPreferences {
         syncProgressDone = 0
         syncProgressTotal = 0
         syncProblemsNotified = 0
-        bulkDeleteApprovedAtMillis = 0L
     }
 }
