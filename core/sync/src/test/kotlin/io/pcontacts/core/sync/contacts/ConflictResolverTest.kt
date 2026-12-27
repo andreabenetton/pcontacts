@@ -3,6 +3,7 @@
 
 package io.pcontacts.core.sync.contacts
 
+import android.os.RemoteException
 import io.pcontacts.core.storage.db.dao.ContactMapDao
 import io.pcontacts.core.storage.db.dao.OutboxDao
 import io.pcontacts.core.storage.db.entity.ContactMapEntity
@@ -169,6 +170,69 @@ class ConflictResolverTest {
 
         assertNull(outbox.findLive("ct-1"))
         assertEquals("", contactMap.findByProtonId("ct-1")!!.contentHash)
+    }
+
+    @Test fun keeping_a_contact_deleted_here_brings_its_row_back_before_the_answer_is_recorded() = runTest {
+        // Review 2026-12-27 (A): recorded first, the answer removed the question that held the
+        // deletion back while the tombstone was still there to be queued as a deletion again.
+        for (reason in listOf(SERVER_EDITED_CONFLICT, UNCHECKED_DELETE_CONFLICT)) {
+            conflicted()
+            contactMap.markConflict("ct-1", reason)
+            var questionAtRestore: String? = null
+
+            answerConflict(
+                contactMap,
+                outbox,
+                "ct-1",
+                useLocal = false,
+                now = 10L,
+                restoreTombstones = {
+                    questionAtRestore = contactMap.findByProtonId(it)!!.lastError
+                    1
+                }
+            ) { it() }
+
+            assertEquals("the question is still open while the row is restored", reason, questionAtRestore)
+            assertNull(contactMap.findByProtonId("ct-1")!!.lastError)
+            assertEquals("Proton's copy is fetched again", "", contactMap.findByProtonId("ct-1")!!.contentHash)
+        }
+    }
+
+    @Test fun when_the_row_cannot_be_brought_back_the_question_stays_open() = runTest {
+        conflicted()
+        contactMap.markConflict("ct-1", SERVER_EDITED_CONFLICT)
+
+        val thrown = runCatching {
+            answerConflict(
+                contactMap,
+                outbox,
+                "ct-1",
+                useLocal = false,
+                now = 10L,
+                restoreTombstones = { throw RemoteException("no provider") }
+            ) { it() }
+        }.exceptionOrNull()
+
+        assertTrue(thrown is RemoteException)
+        val mapping = contactMap.findByProtonId("ct-1")!!
+        assertEquals(SERVER_EDITED_CONFLICT, mapping.lastError)
+        assertEquals(ContactMapEntity.Status.CONFLICT, mapping.syncStatus)
+        assertEquals("v2:abc", mapping.contentHash)
+    }
+
+    @Test fun only_keeping_a_contact_deleted_here_restores_a_row() = runTest {
+        val restored = mutableListOf<String>()
+        val restore: suspend (String) -> Int = {
+            restored += it
+            1
+        }
+        conflicted()
+        contactMap.markConflict("ct-1", SERVER_EDITED_CONFLICT)
+        answerConflict(contactMap, outbox, "ct-1", useLocal = true, now = 10L, restore) { it() }
+        conflicted()
+        answerConflict(contactMap, outbox, "ct-1", useLocal = false, now = 10L, restore) { it() }
+
+        assertTrue("delete anyway, and an edit conflict, restore nothing", restored.isEmpty())
     }
 
     @Test fun deleted_on_proton_and_use_local_re_keys_the_row_and_queues_a_create() = runTest {

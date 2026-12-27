@@ -28,11 +28,9 @@ import io.pcontacts.core.sync.contacts.DetailFakeContactMapDao
 import io.pcontacts.core.sync.contacts.NoLabelsApi
 import io.pcontacts.core.sync.contacts.RowToDecryptedContact
 import io.pcontacts.core.sync.contacts.WriteFakeOutboxDao
-import io.pcontacts.core.sync.contacts.cancelPendingDelete
+import io.pcontacts.core.sync.contacts.answerConflict
 import io.pcontacts.core.sync.contacts.discardQuarantinedChange
-import io.pcontacts.core.sync.contacts.isHeldDeleteConflict
 import io.pcontacts.core.sync.contacts.merge.MergeBaseCodec
-import io.pcontacts.core.sync.contacts.resolveConflict
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -194,17 +192,18 @@ internal class SyncWorld(seed: Long) {
     suspend fun conflictIds(): Set<String> =
         mapStore.listConflicts().map { it.protonContactId }.toSet()
 
+    /** The user's answer to one question, as Settings carries it out. */
+    suspend fun answer(id: String, useLocal: Boolean) {
+        answerConflict(contactMap, outbox, id, useLocal, now, { provider.restoreTombstones(it) }) { it() }
+    }
+
     suspend fun answerQuestions(all: Boolean) {
         for (id in conflictIds()) {
             if (!all && rng.nextInt(QUESTION_ODDS) != 0) continue
             mapStore.findByProtonId(id)?.let { mapping -> contended += markerOfMapping(mapping) }
-            val deletedHere = isHeldDeleteConflict(mapStore.findByProtonId(id)?.lastError)
             val useLocal = rng.nextBoolean()
             faults.note("user answers $id ${mapStore.findByProtonId(id)?.lastError} useLocal=$useLocal")
-            resolveConflict(contactMap, outbox, id, useLocal, now) { it() }
-            if (deletedHere && !useLocal) {
-                cancelPendingDelete(contactMap, outbox, id) { provider.restoreTombstones(it) }
-            }
+            answerConflict(contactMap, outbox, id, useLocal, now, { provider.restoreTombstones(it) }) { it() }
         }
         for (failed in outboxStore.listQuarantined()) {
             if (!all && rng.nextInt(QUESTION_ODDS) != 0) continue

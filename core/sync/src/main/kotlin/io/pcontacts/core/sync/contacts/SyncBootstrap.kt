@@ -6,6 +6,7 @@ package io.pcontacts.core.sync.contacts
 import android.accounts.Account
 import android.content.ContentProviderClient
 import android.content.Context
+import android.os.RemoteException
 import android.provider.ContactsContract
 import androidx.room.withTransaction
 import io.pcontacts.core.contactswriter.BatchApplier
@@ -142,12 +143,15 @@ object SyncBootstrap {
      * Drops one quarantined entry for good. The local contact keeps
      * whatever state it has; only the pending push is abandoned.
      */
-    /** A discarded deletion restores its tombstone, which needs [account]; without it the refetch brings it back. */
+    /**
+     * A discarded deletion restores its tombstone, which needs [account] and the Contacts
+     * provider: without either it throws a [RemoteException] and the change stays where it was.
+     */
     suspend fun discardQuarantinedChange(context: Context, outboxId: Long, account: Account? = null) {
         val appContext = context.applicationContext
         val db = DatabaseFactory.create(appContext)
         discardQuarantinedChange(db.contactMapDao(), db.outboxDao(), outboxId) { id ->
-            if (account == null) 0 else restoreTombstone(appContext, account, id)
+            restoreTombstone(appContext, account, id)
         }
     }
 
@@ -422,8 +426,9 @@ object SyncBootstrap {
     /**
      * The user cancelled a deletion still in its grace period (Settings).
      * Restores the tombstoned row through the sync-adapter URI when the
-     * provider still has it; without Contacts access or without the row,
-     * the next pull recreates the contact. Returns true when restored.
+     * provider still has it; without the row, the next pull recreates
+     * the contact. Returns true when restored. Throws a [RemoteException],
+     * with the deletion still queued, when the provider cannot be reached.
      */
     suspend fun cancelPendingDelete(context: Context, account: Account, protonContactId: String): Boolean {
         val appContext = context.applicationContext
@@ -433,12 +438,19 @@ object SyncBootstrap {
         }
     }
 
-    private suspend fun restoreTombstone(appContext: Context, account: Account, protonContactId: String): Int =
+    /**
+     * How many deleted rows of the contact were made live again. Zero means the provider holds
+     * none. Without an account or a provider there is no answer, and "none" would let the caller
+     * go on while the tombstone stays to be queued as a deletion again (review 2026-12-27).
+     */
+    private suspend fun restoreTombstone(appContext: Context, account: Account?, protonContactId: String): Int =
         withContext(Dispatchers.IO) {
+            account ?: throw RemoteException("no account to restore the deleted row under")
             val provider = appContext.contentResolver.acquireContentProviderClient(ContactsContract.AUTHORITY)
-                ?: return@withContext 0
+                ?: throw RemoteException("no Contacts provider to restore the deleted row")
             try {
-                TombstoneRestorer(provider).restore(account, protonContactId)
+                val mapped = DatabaseFactory.create(appContext).contactMapDao().findByProtonId(protonContactId)
+                TombstoneRestorer(provider).restore(account, protonContactId, mapped?.androidRawContactId)
             } finally {
                 @Suppress("DEPRECATION")
                 provider.release()
@@ -447,8 +459,9 @@ object SyncBootstrap {
 
     /**
      * The user's answer to a conflict row (Settings): phone version or Proton version. Keeping
-     * Proton's version of a contact deleted here also restores its tombstone, which needs
-     * [account]; without it the refetch alone brings the contact back.
+     * Proton's version of a contact deleted here restores its tombstone first, which needs
+     * [account] and the Contacts provider: without either it throws a [RemoteException] and the
+     * question stays open ([answerConflict]).
      */
     suspend fun resolveConflict(
         context: Context,
@@ -456,12 +469,18 @@ object SyncBootstrap {
         useLocal: Boolean,
         account: Account? = null
     ) {
-        val db = DatabaseFactory.create(context.applicationContext)
-        val deletedHere = isHeldDeleteConflict(db.contactMapDao().findByProtonId(protonContactId)?.lastError)
-        resolveConflict(db.contactMapDao(), db.outboxDao(), protonContactId, useLocal, System.currentTimeMillis()) {
+        val appContext = context.applicationContext
+        val db = DatabaseFactory.create(appContext)
+        answerConflict(
+            db.contactMapDao(),
+            db.outboxDao(),
+            protonContactId,
+            useLocal,
+            System.currentTimeMillis(),
+            restoreTombstones = { id -> restoreTombstone(appContext, account, id) }
+        ) {
             db.withTransaction { it() }
         }
-        if (deletedHere && !useLocal && account != null) cancelPendingDelete(context, account, protonContactId)
     }
 }
 

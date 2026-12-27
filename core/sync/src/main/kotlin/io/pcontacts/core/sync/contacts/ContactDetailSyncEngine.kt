@@ -279,10 +279,10 @@ class ContactDetailSyncEngine(
 
         for ((sourceId, serverModifyTime) in serverModifyTimes) {
             val liveRawId = existing[sourceId]
-            val stored = storedMappings[sourceId]?.let { clearRestoredRemoval(it, liveRawId) }
             // A deletion undone on the phone: the row is live again while its DELETE is queued.
             // The delete goes, and the contact syncs as any other (ADR-0017, 2026-10-01).
             val restoredRow = existingState.rowsBySourceId[sourceId].orEmpty().any { !it.deleted }
+            val stored = storedMappings[sourceId]?.let { clearRestoredRemoval(it, liveRawId, restoredRow) }
             if (restoredRow && hasPendingDelete(sourceId)) {
                 logger.info { "row restored on the phone; queued delete dropped idTag=${sourceId.hashCode()}" }
                 dropQueuedDelete(sourceId)
@@ -687,12 +687,31 @@ class ContactDetailSyncEngine(
     private fun askBeforeRecreate(stored: ContactMapEntity, hasRecycleBin: Boolean): Boolean =
         stored.lastError == LOCAL_REMOVED_CONFLICT || (hasRecycleBin && stored.contentHash.isNotEmpty())
 
-    /** A removed contact whose row is back (restored from the bin) no longer needs the user's choice. */
-    private suspend fun clearRestoredRemoval(stored: ContactMapEntity, liveRawId: Long?): ContactMapEntity {
-        if (stored.lastError != LOCAL_REMOVED_CONFLICT || liveRawId == null) return stored
-        logger.info { "removed contact is back; question dropped idTag=${stored.protonContactId.hashCode()}" }
-        contactMapDao.resolveConflict(stored.protonContactId)
-        return stored.copy(syncStatus = ContactMapEntity.Status.CLEAN, lastError = null)
+    /**
+     * A removed contact whose row is back (restored from the bin) no longer needs the user's
+     * choice. Neither does a deletion held back for the user once its row is live again
+     * ([rowIsLive]; [rawId] alone may be the tombstone): the deletion was undone, by the user or
+     * by a "Keep Proton's version" stopped before its answer was recorded ([answerConflict]).
+     * Proton's copy is then written to the row again.
+     */
+    private suspend fun clearRestoredRemoval(
+        stored: ContactMapEntity,
+        rawId: Long?,
+        rowIsLive: Boolean
+    ): ContactMapEntity {
+        if (rawId == null) return stored
+        val id = stored.protonContactId
+        if (stored.lastError == LOCAL_REMOVED_CONFLICT) {
+            logger.info { "removed contact is back; question dropped idTag=${id.hashCode()}" }
+            contactMapDao.resolveConflict(id)
+            return stored.copy(syncStatus = ContactMapEntity.Status.CLEAN, lastError = null)
+        }
+        if (!rowIsLive || !isHeldDeleteConflict(stored.lastError)) return stored
+        logger.info { "deleted contact is live again; question dropped idTag=${id.hashCode()}" }
+        contactMapDao.resolveConflict(id)
+        contactMapDao.forceRefetch(id)
+        val settled = stored.copy(syncStatus = ContactMapEntity.Status.CLEAN, lastError = null)
+        return settled.copy(modifyTime = 0L, contentHash = "")
     }
 
     /**

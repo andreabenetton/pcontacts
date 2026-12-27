@@ -3,6 +3,7 @@
 
 package io.pcontacts.core.sync.contacts.convergence
 
+import android.os.RemoteException
 import io.pcontacts.core.contactswriter.ApplyResult
 import io.pcontacts.core.contactswriter.ContactRow
 import io.pcontacts.core.contactswriter.DirtyContact
@@ -101,8 +102,12 @@ internal class FakeContactsProvider(private val faults: Faults, private val rng:
         rows.values.filter { it.sourceId == sourceId && !it.deleted }.minOfOrNull { it.id }
     }
 
+    /** A provider that cannot be reached: a restore gets no answer, as from one that died. */
+    var unreachable = false
+
     /** Puts a tombstoned contact back (the user cancelled the deletion); the number of rows restored. */
     fun restoreTombstones(sourceId: String): Int {
+        if (unreachable) throw RemoteException("no provider")
         val tombstones = rows.values.filter { it.sourceId == sourceId && it.deleted }
         tombstones.forEach {
             it.deleted = false

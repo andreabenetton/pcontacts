@@ -3,6 +3,7 @@
 
 package io.pcontacts.core.sync.contacts
 
+import android.os.RemoteException
 import io.pcontacts.core.storage.db.entity.ContactMapEntity
 import io.pcontacts.core.storage.db.entity.OutboxEntity
 import kotlinx.coroutines.test.runTest
@@ -57,6 +58,33 @@ class PendingDeleteCancellerTest {
         assertEquals("", mapping.contentHash)
     }
 
+    @Test fun the_row_comes_back_before_the_queued_delete_goes() = runTest {
+        // Review 2026-12-27 (A): a stop between the two left the tombstone with nothing queued,
+        // and the next run queued the delete of the contact the user had kept.
+        pendingDelete()
+        var queuedAtRestore: Int? = null
+
+        cancelPendingDelete(contactMap, outbox, "ct-1") {
+            queuedAtRestore = outbox.findLive("ct-1")?.opType
+            1
+        }
+
+        assertEquals("still queued while the row is restored", OutboxEntity.OpType.DELETE, queuedAtRestore)
+        assertNull(outbox.findLive("ct-1"))
+    }
+
+    @Test fun when_the_contacts_cannot_be_reached_the_deletion_stays_as_it_was() = runTest {
+        pendingDelete()
+
+        val thrown = runCatching {
+            cancelPendingDelete(contactMap, outbox, "ct-1") { throw RemoteException("no provider") }
+        }.exceptionOrNull()
+
+        assertTrue(thrown is RemoteException)
+        assertEquals(OutboxEntity.OpType.DELETE, outbox.findLive("ct-1")!!.opType)
+        assertEquals("no refetch is asked for", "v2:abc", contactMap.findByProtonId("ct-1")!!.contentHash)
+    }
+
     @Test fun a_queued_edit_is_not_dropped_by_mistake() = runTest {
         pendingDelete()
         outbox.enqueue("ct-1", OutboxEntity.OpType.UPDATE, "v2:new", 6L) // the edit already cancelled the delete
@@ -79,6 +107,27 @@ class PendingDeleteCancellerTest {
 
         assertTrue(outbox.findByContact("ct-1").isEmpty())
         assertEquals("the tombstone comes back, or it would queue the delete again", listOf("ct-1"), restoredFor)
+    }
+
+    @Test fun a_failed_deletion_is_dropped_only_once_its_row_is_back() = runTest {
+        pendingDelete()
+        val failed = outbox.findLive("ct-1")!!
+        outbox.quarantine(failed.id, "HTTP 422, Proton code 2001")
+        var listedAtRestore = false
+
+        discardQuarantinedChange(contactMap, outbox, failed.id) {
+            listedAtRestore = outbox.listQuarantined().any { it.id == failed.id }
+            1
+        }
+        assertTrue("the failed change is still listed while the row is restored", listedAtRestore)
+
+        outbox.insert(failed.copy(id = 0, quarantined = true))
+        val again = outbox.listQuarantined().single()
+        runCatching {
+            discardQuarantinedChange(contactMap, outbox, again.id) { throw RemoteException("no provider") }
+        }
+        val listed = outbox.listQuarantined().map { it.id }
+        assertEquals("unreachable contacts: the failed change stays", listOf(again.id), listed)
     }
 
     @Test fun discarding_a_failed_edit_restores_nothing() = runTest {

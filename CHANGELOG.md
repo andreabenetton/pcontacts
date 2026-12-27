@@ -14,6 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A contact you chose to keep could still be deleted on Proton.** After
+  "Keep Proton's version" for a contact deleted on the phone, "Keep" on a
+  pending deletion or "Discard" on a failed one, the app recorded the
+  choice and then restored the contact on the phone. If the app was
+  stopped between the two steps, or the phone's contacts could not be
+  reached, the deleted entry stayed, the next sync queued its deletion
+  again, and an hour later the contact was deleted on Proton. The contact
+  is now restored first, and the choice is recorded only once that
+  worked; otherwise the entry stays in Settings to be answered again.
 - **"Allow screenshots" applies while its menu is still open.** After the
   box was ticked on the sign-in screen, captures stayed blocked until the
   menu closed: the menu is a window of its own and kept the protection it

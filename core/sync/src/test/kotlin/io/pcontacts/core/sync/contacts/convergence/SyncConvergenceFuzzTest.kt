@@ -3,6 +3,7 @@
 
 package io.pcontacts.core.sync.contacts.convergence
 
+import android.os.RemoteException
 import io.pcontacts.core.contactswriter.ContactRow
 import io.pcontacts.core.contactswriter.PhoneEntry
 import io.pcontacts.core.contactswriter.PhoneType
@@ -151,6 +152,66 @@ class SyncConvergenceFuzzTest {
                 assertTrue("the user is asked after a kill at: $window", "srv-1" in world.conflictIds())
             }
         }
+    }
+
+    // ---- scripted: "Keep Proton's version" of a contact deleted here (review 2026-12-27, A) ----
+
+    /** A contact deleted on the phone and edited on Proton, with the delete held for the user. */
+    private suspend fun heldDelete(scope: CoroutineScope): SyncWorld {
+        val world = SyncWorld(seed = 12)
+        val raw = world.provider.userCreate(world.newRow())
+        world.runOnce(scope, withFaults = false)
+        world.provider.userDelete(raw)
+        world.runOnce(scope, withFaults = false)
+        world.webEdit("srv-1")
+        world.now += 2 * SyncWorld.HOUR_MS
+        world.runOnce(scope, withFaults = false)
+        assertTrue("the delete is held for the user", "srv-1" in world.conflictIds())
+        return world
+    }
+
+    private fun SyncWorld.liveRowsOf(sourceId: String): Int =
+        provider.rows.values.count { it.sourceId == sourceId && !it.deleted }
+
+    private suspend fun SyncWorld.twoRunsPastTheGraceHour(scope: CoroutineScope) {
+        repeat(2) {
+            now += 2 * SyncWorld.HOUR_MS
+            runOnce(scope, withFaults = false)
+        }
+    }
+
+    @Test fun a_keep_that_cannot_restore_the_row_leaves_the_question_open_and_protons_copy_alone() = runTest {
+        // The answer used to be recorded first: the question was gone, the tombstone still there,
+        // and the next run queued a delete that found Proton's copy equal to its base.
+        val world = heldDelete(this)
+        world.provider.unreachable = true
+
+        val thrown = runCatching { world.answer("srv-1", useLocal = false) }.exceptionOrNull()
+        world.provider.unreachable = false
+        world.twoRunsPastTheGraceHour(this)
+
+        assertTrue("the failure is reported, was $thrown", thrown is RemoteException)
+        assertTrue("Proton's copy is not deleted", "srv-1" in world.server.contacts)
+        assertTrue("the question is still open", "srv-1" in world.conflictIds())
+
+        world.answer("srv-1", useLocal = false)
+        world.twoRunsPastTheGraceHour(this)
+
+        assertTrue("kept on Proton once answered again", "srv-1" in world.server.contacts)
+        assertTrue(world.conflictIds().isEmpty())
+        assertEquals("the phone has the contact back", 1, world.liveRowsOf("srv-1"))
+    }
+
+    @Test fun a_keep_stopped_after_the_row_was_restored_keeps_the_contact() = runTest {
+        val world = heldDelete(this)
+
+        // The process stops between the restore and the recording of the answer.
+        world.provider.restoreTombstones("srv-1")
+        world.twoRunsPastTheGraceHour(this)
+
+        assertTrue("Proton's copy is not deleted", "srv-1" in world.server.contacts)
+        assertTrue("the question is dropped: the deletion was undone", world.conflictIds().isEmpty())
+        assertEquals(1, world.liveRowsOf("srv-1"))
     }
 
     @Test fun the_same_number_given_another_type_on_each_side_asks_the_user() = runTest {

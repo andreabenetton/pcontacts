@@ -85,3 +85,17 @@ fixed where it was found; the rules are unchanged.
   create was acknowledged had that copy deleted by its minted UID, with nothing to show whether
   another client had changed it. It is deleted only while Proton lists it as never modified;
   otherwise it stays and the pull brings it to the phone (ADR-0017, 2026-12-27).
+- **Rule 3, for a contact the user keeps.** "Keep Proton's version" of a contact deleted on the
+  phone, "Keep" on a queued deletion and "Discard" on a failed one each recorded the answer in
+  Room and then made the deleted row live again. A stop between the two, or a provider that could
+  not be reached, left the tombstone with nothing holding its deletion back: the next run queued
+  the delete again, and after its grace hour it found Proton's copy equal to the base the conflict
+  had saved and went out. The contact the user had chosen to keep was deleted on Proton. The row
+  now comes back first (`answerConflict`, `cancelPendingDelete`, `discardQuarantinedChange`):
+  - no account, no provider, or an error from it: nothing is recorded, the entry stays in its
+    list, and the reason is logged;
+  - a stop after the restore leaves a live row with the question or the queued delete still
+    there, which the next run drops (a held deletion whose row is live again was undone);
+  - the restore also reaches the row a mapping points at while it has no source id yet, which a
+    lookup by source id missed; with no row restored, the provider holds no tombstone of the
+    contact, and the refetch recreates it.

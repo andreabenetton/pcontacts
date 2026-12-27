@@ -237,6 +237,41 @@ class ContactDetailSyncEngineSelfHealingTest {
         assertNull(mapping.lastError)
     }
 
+    @Test fun a_deletion_held_for_the_user_whose_row_is_live_again_drops_the_question() = runTest {
+        // The user undid the deletion, or a "Keep Proton's version" was stopped after it restored
+        // the row and before its answer was recorded (review 2026-12-27, A).
+        for (reason in listOf(SERVER_EDITED_CONFLICT, UNCHECKED_DELETE_CONFLICT)) {
+            val dao = DetailFakeContactMapDao()
+            val engine = newEngine(unchangedTwice(), dao, DetailFakeApplier(base = 1000L))
+            engine.sync(account)
+            dao.markConflict("c1", reason)
+
+            engine.sync(account)
+
+            val mapping = dao.snapshot()["c1"]!!
+            assertEquals(ContactMapEntity.Status.CLEAN, mapping.syncStatus)
+            assertNull(mapping.lastError)
+            assertTrue("Proton's copy was fetched again and settled", mapping.contentHash.isNotEmpty())
+        }
+    }
+
+    @Test fun a_deletion_held_for_the_user_keeps_its_question_while_the_row_is_still_deleted() = runTest {
+        for (reason in listOf(SERVER_EDITED_CONFLICT, UNCHECKED_DELETE_CONFLICT)) {
+            val dao = DetailFakeContactMapDao()
+            val applier = DetailFakeApplier(base = 1000L)
+            val engine = newEngine(unchangedTwice(), dao, applier)
+            engine.sync(account)
+            val rawId = applier.rawIdsFor("c1").single()
+            applier.removeRawContact("c1")
+            applier.seedRow("c1", rawId, deleted = true)
+            dao.markConflict("c1", reason)
+
+            engine.sync(account)
+
+            assertEquals(reason, dao.snapshot()["c1"]!!.lastError)
+        }
+    }
+
     // ---- The one-time v3 rewrite (ADR-0023, 2026-09-24) ----
 
     /** A mapping written by the previous hash format, as every contact has right after the update. */

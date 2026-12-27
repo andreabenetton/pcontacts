@@ -117,3 +117,27 @@ internal suspend fun resolveConflict(
         }
     }
 }
+
+/**
+ * The user's answer to a conflict row, with the phone's side of it. "Keep Proton's version" of a
+ * contact deleted on this phone brings its row back before the answer is recorded (ADR-0029,
+ * rule 3). Recorded first, the answer removed the question that held the deletion back: a stop
+ * before the row was restored, or a provider that could not be reached, left the tombstone, the
+ * next run queued its delete again, and that delete found Proton's copy equal to the base the
+ * conflict had saved and went out (review 2026-12-27). [restoreTombstones] throws when the
+ * contacts cannot be reached: the question then stays open, to be answered again. A stop after
+ * the restore leaves a live row with the question open, which the next pull drops.
+ */
+internal suspend fun answerConflict(
+    contactMapDao: ContactMapDao,
+    outboxDao: OutboxDao,
+    protonContactId: String,
+    useLocal: Boolean,
+    now: Long,
+    restoreTombstones: suspend (protonContactId: String) -> Int,
+    inTransaction: suspend (suspend () -> Unit) -> Unit
+) {
+    val keepsDeleted = !useLocal && isHeldDeleteConflict(contactMapDao.findByProtonId(protonContactId)?.lastError)
+    if (keepsDeleted) restoreTombstones(protonContactId)
+    resolveConflict(contactMapDao, outboxDao, protonContactId, useLocal, now, inTransaction)
+}
