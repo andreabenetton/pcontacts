@@ -2662,6 +2662,59 @@ class ContactWriteEngineTest {
         assertEquals(UNCHECKED_DELETE_CONFLICT, contactMap.findByProtonId("ct-1")!!.lastError)
     }
 
+    @Test fun a_delete_of_a_contact_with_a_card_this_version_cannot_read_is_held_back_for_the_user() = runTest {
+        // Review 2026-12-27 (C): the fields this build reads equal the base, so the delete went
+        // ahead, though a card it cannot read may be the change made on Proton.
+        val api = WriteFakeApi()
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        val base = sampleContact("ct-1")
+        contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+        queuedDelete(outbox)
+        val engine = newEngine(
+            api,
+            outbox,
+            contactMap,
+            serverContacts = mapOf("ct-1" to base.copy(unknownCardTypes = listOf(7))),
+            bases = mapOf("ct-1" to base)
+        )
+
+        val report = engine.push(testAccount)
+
+        assertNull("the delete is not sent", api.lastDeleteRequest)
+        assertEquals(1, report.conflicted)
+        assertEquals(UNCHECKED_DELETE_CONFLICT, contactMap.findByProtonId("ct-1")!!.lastError)
+        assertTrue(outbox.entries.isEmpty())
+    }
+
+    @Test fun a_confirmed_delete_of_a_contact_with_a_card_this_version_cannot_read_is_sent() = runTest {
+        val api = WriteFakeApi()
+        val outbox = WriteFakeOutboxDao()
+        val contactMap = WriteFakeContactMapDao()
+        val base = sampleContact("ct-1")
+        contactMap.upsert(sampleMapping("ct-1", rawId = 100L))
+        outbox.insert(
+            OutboxEntity(
+                protonContactId = "ct-1",
+                opType = OutboxEntity.OpType.DELETE,
+                payloadHash = OutboxEntity.CONFIRMED_DELETE,
+                createdAt = 0L
+            )
+        )
+        val engine = newEngine(
+            api,
+            outbox,
+            contactMap,
+            serverContacts = mapOf("ct-1" to base.copy(unknownCardTypes = listOf(7))),
+            bases = mapOf("ct-1" to base)
+        )
+
+        val report = engine.push(testAccount)
+
+        assertEquals("the user was asked and chose to delete", 1, report.deleted)
+        assertNotNull(api.lastDeleteRequest)
+    }
+
     @Test fun a_delete_the_user_confirmed_is_sent_even_with_nothing_to_compare() = runTest {
         val api = WriteFakeApi()
         val outbox = WriteFakeOutboxDao()

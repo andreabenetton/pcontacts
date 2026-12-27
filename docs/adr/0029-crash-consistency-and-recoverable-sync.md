@@ -76,3 +76,8 @@ fixed where it was found; the rules are unchanged.
   which left the caller with the 401 that had started the refresh. Both now pass a failure of
   the whole run up (`ContactDecryptBootstrap.fetchAddressesOrEmpty`, `TokenRefresher`). An
   ordinary failure of the address service still leaves the address keys out, as before.
+- **Rules 1 and 6, for a deletion.** An update already refused to rewrite a contact whose Proton
+  copy has a card of a type this build does not know. The check before a deletion compared only
+  the fields the build reads, so a contact whose one change on Proton was such a card passed as
+  unchanged. It now counts as "cannot be compared": the deletion waits for the user, and one the
+  user confirmed when asked goes, as for a missing merge base.

@@ -597,9 +597,10 @@ class ContactWriteEngine(
     /**
      * What Proton holds before a local deletion is pushed (ADR-0017, 2026-10-01): the contact
      * gone (see [isGoneOnProton]), changed since the merge base, or unchanged. Without a readable
-     * server copy or a base there is nothing to compare: that is [DeleteCheck.Unknown], and the
-     * delete waits for the user (ADR-0029) unless the user already confirmed it when asked
-     * ([OutboxEntity.CONFIRMED_DELETE]). It used to go ahead (review 2026-12-24).
+     * server copy or a base, or with a card on Proton this build cannot read, there is nothing
+     * to compare: that is [DeleteCheck.Unknown], and the delete waits for the user (ADR-0029)
+     * unless the user already confirmed it when asked ([OutboxEntity.CONFIRMED_DELETE]). It used
+     * to go ahead (review 2026-12-24).
      */
     private suspend fun checkBeforeDelete(entry: OutboxEntity): DeleteCheck {
         val id = entry.protonContactId
@@ -615,8 +616,10 @@ class ContactWriteEngine(
         if (base == null || current == null) return unknown
         val photoNow = current.serverPhotoHash ?: current.photo?.let { PhotoHash.of(it.data) }
         val fieldsChanged = !ContactPatch.diff(base, current.copy(photo = null)).isEmpty
-        if (!fieldsChanged && photoNow == base.serverPhotoHash) return DeleteCheck.Unchanged
-        return DeleteCheck.Edited(server)
+        if (fieldsChanged || photoNow != base.serverPhotoHash) return DeleteCheck.Edited(server)
+        // The fields this build reads equal the base, but a card of a type it does not know may
+        // be what changed on Proton: that cannot be told either (rule 6, review 2026-12-27).
+        return if (server.unknownCardTypes.isEmpty()) DeleteCheck.Unchanged else unknown
     }
 
     /**

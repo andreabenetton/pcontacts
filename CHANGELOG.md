@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   renewed its session token, either answer was taken for an ordinary
   failure and the sync went on. It now ends at once and asks for the
   sign-in or the update, as the rest of the sync does since 2.8.0.
+- **A contact with content this version cannot read is not deleted on
+  Proton unasked.** When Proton's copy holds a card of a type the app
+  does not know, an edit was already refused, but a deletion made on the
+  phone compared only what the app can read and could go through. It is
+  now held, and the app asks, as it does when the copy cannot be compared
+  at all.
 
 ## [2.8.0] - 2026-12-24
 
