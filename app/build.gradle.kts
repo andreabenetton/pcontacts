@@ -22,8 +22,8 @@ android {
         applicationId = "io.pcontacts.app"
         minSdk = libs.versions.android.min.sdk.get().toInt()
         targetSdk = libs.versions.android.target.sdk.get().toInt()
-        versionCode = 34
-        versionName = "2.8.0"
+        versionCode = 35
+        versionName = "2.8.1"
         base.archivesName.set("pcontacts")
     }
 

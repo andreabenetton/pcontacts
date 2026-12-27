@@ -1,0 +1,5 @@
+Versione 2.8.1: correzioni per la sicurezza dei dati da una revisione della 2.8.0.
+
+* Un contatto che hai scelto di tenere non viene più eliminato su Proton se in quel momento l'app è stata fermata o i contatti non erano raggiungibili.
+* Un gruppo numeroso di eliminazioni resta in attesa anche dopo che hai tenuto uno dei contatti, e la tua conferma vale solo per le eliminazioni mostrate.
+* Un contatto con contenuti che questa versione non sa leggere non viene eliminato su Proton senza chiedere.

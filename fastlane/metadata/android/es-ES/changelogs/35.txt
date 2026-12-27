@@ -1,0 +1,5 @@
+Versión 2.8.1: correcciones de seguridad de los datos tras una revisión de 2.8.0.
+
+* Un contacto que eligió conservar ya no se borra en Proton si la app se detuvo, o no se pudo acceder a los contactos, en ese momento.
+* Un lote grande de borrados sigue retenido después de conservar uno de sus contactos, y su confirmación solo cubre los borrados mostrados.
+* Un contacto con contenido que esta versión no puede leer no se borra en Proton sin preguntar.

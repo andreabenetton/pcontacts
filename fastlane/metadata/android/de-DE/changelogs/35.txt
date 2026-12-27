@@ -1,0 +1,5 @@
+Version 2.8.1: Korrekturen zur Datensicherheit aus einer Prüfung von 2.8.0.
+
+* Ein Kontakt, den Sie behalten wollten, wird nicht mehr bei Proton gelöscht, wenn die App dabei beendet wurde oder die Kontakte nicht erreichbar waren.
+* Viele Löschungen auf einmal bleiben zurückgehalten, auch wenn Sie einen der Kontakte behalten; Ihre Bestätigung gilt nur für die angezeigten Löschungen.
+* Ein Kontakt mit Inhalten, die diese Version nicht lesen kann, wird nicht ungefragt bei Proton gelöscht.

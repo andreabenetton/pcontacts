@@ -1,0 +1,6 @@
+Version 2.8.1: data-safety fixes from a review of 2.8.0.
+
+* A contact you chose to keep is no longer deleted on Proton if the app was stopped, or the contacts could not be reached, at that moment.
+* A large batch of deletions stays held after you keep one of its contacts, and your confirmation covers only the deletions you were shown.
+* A contact with content this version cannot read is not deleted on Proton unasked.
+* A revoked session or refused app version ends the sync in two more places.

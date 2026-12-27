@@ -1,0 +1,5 @@
+Version 2.8.1 : corrections de sécurité des données issues d'une revue de la 2.8.0.
+
+* Un contact que vous avez choisi de garder n'est plus supprimé chez Proton si l'application a été arrêtée, ou les contacts inaccessibles, à ce moment-là.
+* Un grand lot de suppressions reste retenu après que vous avez gardé l'un de ses contacts ; votre confirmation ne couvre que les suppressions affichées.
+* Un contact au contenu illisible pour cette version n'est pas supprimé chez Proton sans question.
