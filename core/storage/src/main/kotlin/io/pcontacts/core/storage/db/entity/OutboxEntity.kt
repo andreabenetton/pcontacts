@@ -25,8 +25,10 @@ import androidx.room.PrimaryKey
  * enqueued: the dedup key at enqueue time and the optimistic token when
  * a push completes (the row is removed only if it still carries the
  * hash that was pushed). It is `""` for DELETE and FORCE_UPDATE, whose
- * content is not compared, except that a DELETE the user confirmed in a
- * conflict dialog carries [CONFIRMED_DELETE] (ADR-0029).
+ * content is not compared, except that a DELETE carries what the user
+ * was asked about it: [CONFIRMED_DELETE] after a conflict dialog
+ * (ADR-0029), [HELD_DELETE] while it waits as part of a large batch, and
+ * [APPROVED_DELETE] once the user approved that batch (ADR-0017).
  *
  * [createUid] is the vCard UID a CREATE row was inserted with: a random
  * `urn:uuid:` minted for that one create and kept through coalescing, so a
@@ -68,5 +70,16 @@ data class OutboxEntity(
          * Proton's copy cannot be compared with anything, which an unconfirmed one may not.
          */
         const val CONFIRMED_DELETE = "confirmed"
+
+        /**
+         * The [payloadHash] of a DELETE held back as part of a batch too large to send unasked.
+         * It stays held, however few are left, until the user approves it or keeps the contact:
+         * counted again on every run, a batch stopped being one as soon as one of its
+         * deletions was cancelled, and the rest went out unasked (review 2026-12-27).
+         */
+        const val HELD_DELETE = "held"
+
+        /** The [payloadHash] of a held DELETE the user approved: it is sent, after the usual check. */
+        const val APPROVED_DELETE = "approved"
     }
 }

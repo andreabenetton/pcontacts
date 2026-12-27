@@ -130,7 +130,45 @@ interface OutboxDao {
 
     @Query("SELECT * FROM outbox WHERE op_type = 2 AND quarantined = 0")
     suspend fun listPendingDeletes(): List<OutboxEntity>
+
+    /**
+     * Marks the queued deletions among [ids] as held for the user ([OutboxEntity.HELD_DELETE]).
+     * One the user approved keeps its mark. One confirmed in a conflict dialog is held like the
+     * others, as part of the batch: once approved it goes through the usual check, which asks
+     * again if Proton's copy still cannot be compared. Any number of ids, all or none.
+     */
+    @Transaction
+    suspend fun holdDeletes(ids: List<Long>) {
+        ids.chunked(IDS_PER_STATEMENT).forEach { holdUpToOneStatementOfDeletes(it) }
+    }
+
+    /** One statement of [holdDeletes], which is the one to call. */
+    @Query(
+        "UPDATE outbox SET payload_hash = 'held' " +
+            "WHERE id IN (:ids) AND op_type = 2 AND quarantined = 0 AND payload_hash IN ('', 'confirmed')"
+    )
+    suspend fun holdUpToOneStatementOfDeletes(ids: List<Long>)
+
+    /**
+     * The user approved the held deletions among [ids] ([OutboxEntity.APPROVED_DELETE]): the
+     * rows they were shown, by id. A row that is no longer held (the deletion was taken back
+     * and made again since) and any row not named stay as they are. All or none.
+     */
+    @Transaction
+    suspend fun approveHeldDeletes(ids: List<Long>) {
+        ids.chunked(IDS_PER_STATEMENT).forEach { approveUpToOneStatementOfHeldDeletes(it) }
+    }
+
+    /** One statement of [approveHeldDeletes], which is the one to call. */
+    @Query(
+        "UPDATE outbox SET payload_hash = 'approved' " +
+            "WHERE id IN (:ids) AND op_type = 2 AND quarantined = 0 AND payload_hash = 'held'"
+    )
+    suspend fun approveUpToOneStatementOfHeldDeletes(ids: List<Long>)
 }
+
+// SQLite before 3.32, which Android 11 and older ship, takes at most 999 bound values a statement.
+private const val IDS_PER_STATEMENT = 900
 
 /** The operation a live row ends up with when [incoming] arrives on top of [live] (see [OutboxDao.enqueue]). */
 internal fun coalescedOp(live: Int, incoming: Int): Int = when {
