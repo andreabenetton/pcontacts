@@ -1433,7 +1433,7 @@ class ContactWriteEngineTest {
         val api = WriteFakeApi()
         val outbox = WriteFakeOutboxDao()
         outbox.enqueue("local-500", OutboxEntity.OpType.CREATE, "h", 1_000_000L)
-        api.listedContacts = listOf(ContactMetadataDto(id = "srv-9", uid = outbox.entries.values.single().createUid!!))
+        api.listedContacts = listOf(untouchedCopy("srv-9", outbox.entries.values.single().createUid!!))
         val engine = newEngine(
             api = api,
             outbox = outbox,
@@ -1448,6 +1448,43 @@ class ContactWriteEngineTest {
         assertEquals(listOf("srv-9"), api.lastDeleteRequest!!.ids)
         assertEquals(1, report.deleted)
         assertTrue(outbox.entries.isEmpty())
+    }
+
+    @Test fun a_create_deleted_before_it_was_confirmed_leaves_a_copy_changed_on_proton_since() = runTest {
+        // Review 2026-12-27 (D): the UID says the copy is this phone's create, not that nobody
+        // edited it since. There is no base to compare it with, so it stays and the pull brings
+        // it to the phone.
+        val api = WriteFakeApi()
+        val outbox = WriteFakeOutboxDao()
+        outbox.enqueue("local-500", OutboxEntity.OpType.CREATE, "h", 1_000_000L)
+        val uid = outbox.entries.values.single().createUid!!
+        api.listedContacts = listOf(ContactMetadataDto(id = "srv-9", uid = uid, createTime = 100L, modifyTime = 160L))
+        val purged = mutableListOf<Long>()
+        val tombstone = listOf(DirtyContact(500L, null, isDirty = false, isDeleted = true))
+        val engine = newEngine(api = api, outbox = outbox, dirtyContacts = tombstone, purgedRows = purged)
+
+        engine.detectChanges(testAccount)
+        val report = engine.push(testAccount)
+        engine.detectChanges(testAccount)
+
+        assertNull("the copy edited on Proton is not deleted", api.lastDeleteRequest)
+        assertEquals(0, report.deleted)
+        assertTrue("nothing is left to send", outbox.entries.isEmpty())
+        assertEquals("the deleted row goes; the pull inserts Proton's copy", listOf(500L), purged)
+    }
+
+    @Test fun a_copy_listed_without_a_creation_time_is_not_taken_for_untouched() = runTest {
+        val api = WriteFakeApi()
+        val outbox = WriteFakeOutboxDao()
+        outbox.enqueue("local-500", OutboxEntity.OpType.CREATE, "h", 1_000_000L)
+        api.listedContacts = listOf(ContactMetadataDto(id = "srv-9", uid = outbox.entries.values.single().createUid!!))
+        val tombstone = listOf(DirtyContact(500L, null, isDirty = false, isDeleted = true))
+        val engine = newEngine(api = api, outbox = outbox, dirtyContacts = tombstone)
+
+        engine.detectChanges(testAccount)
+        engine.push(testAccount)
+
+        assertNull(api.lastDeleteRequest)
     }
 
     @Test fun a_create_already_mapped_to_proton_is_deleted_the_ordinary_way() = runTest {
@@ -1555,7 +1592,7 @@ class ContactWriteEngineTest {
         val api = WriteFakeApi()
         val outbox = WriteFakeOutboxDao()
         outbox.enqueue("local-500", OutboxEntity.OpType.CREATE, "h", 1_000_000L)
-        api.listedContacts = listOf(ContactMetadataDto(id = "srv-9", uid = outbox.entries.values.single().createUid!!))
+        api.listedContacts = listOf(untouchedCopy("srv-9", outbox.entries.values.single().createUid!!))
         val purged = mutableListOf<Long>()
         val tombstone = listOf(DirtyContact(500L, null, isDirty = false, isDeleted = true))
         val engine = newEngine(api = api, outbox = outbox, dirtyContacts = tombstone, purgedRows = purged)
@@ -3798,6 +3835,10 @@ class ContactWriteEngineTest {
 }
 
 // --- fakes ---
+
+/** A contact as Proton lists it when nothing changed it since it was created: both times equal. */
+internal fun untouchedCopy(id: String, uid: String) =
+    ContactMetadataDto(id = id, uid = uid, createTime = 1_700_000_000L, modifyTime = 1_700_000_000L)
 
 internal class WriteFakeApi : ProtonContactsApi {
     var failWith: Exception? = null

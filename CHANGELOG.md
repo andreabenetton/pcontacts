@@ -29,6 +29,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   phone compared only what the app can read and could go through. It is
   now held, and the app asks, as it does when the copy cannot be compared
   at all.
+- **A contact created on the phone and deleted before its first sync
+  completed is not deleted on Proton if it was edited there.** When the
+  create reached Proton but its confirmation was lost, deleting the
+  contact on the phone removed Proton's copy at once, even one another
+  device had edited meanwhile. That copy is now removed only while Proton
+  shows it untouched since it was created; otherwise it is kept, and the
+  next sync brings it back to the phone.
 
 ## [2.8.0] - 2026-12-24
 

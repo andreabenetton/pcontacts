@@ -181,6 +181,49 @@ class LiveProtonWriteTest {
     }
 
     /**
+     * Probe, not part of the canary: `PCONTACTS_PROBE_TIMES=true` creates one throwaway contact,
+     * prints the CreateTime and ModifyTime Proton lists for it, edits it the way another client
+     * would, prints them again and deletes it. The delete of a create whose acknowledgement was
+     * lost relies on it: a copy nobody edited lists both times equal (ADR-0017, 2026-12-27).
+     */
+    @Test fun live_create_and_modify_time_probe() = runBlocking {
+        assumeTrue("Set env PCONTACTS_PROBE_TIMES=true", System.getenv("PCONTACTS_PROBE_TIMES") == "true")
+        assumeTrue("Set env PCONTACTS_LIVE_TEST=true", System.getenv("PCONTACTS_LIVE_TEST") == "true")
+        val username = System.getenv("PCONTACTS_USERNAME").orEmpty()
+        val password = System.getenv("PCONTACTS_PASSWORD").orEmpty().toCharArray()
+        val crypto = loginAndBuildCrypto(username, password)
+        val contact = buildTestContact(UUID.randomUUID().toString().take(8))
+        val contacts = crypto.apiFactory.contacts
+        suspend fun printTimes(label: String) {
+            val listed = ContactsMetadataPager(contacts).metadata().toList().single { it.uid == contact.protonUid }
+            val equal = listed.createTime == listed.modifyTime
+            println("  $label: CreateTime=${listed.createTime} ModifyTime=${listed.modifyTime} equal=$equal")
+        }
+        try {
+            val request = CreateContactsRequest(
+                contacts = listOf(ContactCardBundle(cards = crypto.serializer.serialize(contact)))
+            )
+            val id = contacts.createContacts(request).responses.first().response.contact!!.id
+            printTimes("created")
+            // The times are in seconds: an edit in the second of the create would not show.
+            delay(EDIT_AFTER_MS)
+            printTimes("a while later, untouched")
+            val server = fetchAndDecrypt(crypto.apiFactory, crypto.processor, id)
+            val canonical = MergeBaseCodec.canonical(server)!!
+            val patch = ContactPatch.diff(canonical, canonical.copy(notes = canonical.notes + "edited elsewhere"))
+            contacts.updateContact(id, UpdateContactRequest(crypto.serializer.serialize(server.cards, patch, "unused")))
+            printTimes("edited")
+        } finally {
+            val ids = ContactsMetadataPager(contacts).metadata().toList()
+                .filter { it.name == contact.fullName }
+                .map { it.id }
+            if (ids.isNotEmpty()) contacts.deleteContacts(BulkDeleteRequest(ids = ids))
+            println("  cleanup: deleted ${ids.size}")
+            runCatching { crypto.apiFactory.auth.revoke() }
+        }
+    }
+
+    /**
      * Device-test helper, not part of the canary: edits a contact on Proton the way another client
      * would. `PCONTACTS_EDIT_NAME=<display name>` picks the contact; `PCONTACTS_EDIT_PHONE=<number>|<type>`
      * adds that phone; `PCONTACTS_EDIT_EMAIL_TYPE=<address>|<type>` sets an email's type (empty for
@@ -451,6 +494,7 @@ class LiveProtonWriteTest {
         const val SEED_BATCH = 10
         const val CLEAN_BATCH = 50
         const val SEED_PAUSE_MS = 200L
+        const val EDIT_AFTER_MS = 3_000L
         const val SUCCESS = 1000
         const val LONG_NOTE = 20_000
         const val NAME_LIMIT = 190

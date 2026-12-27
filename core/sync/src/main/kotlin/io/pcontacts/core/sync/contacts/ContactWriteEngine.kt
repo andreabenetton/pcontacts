@@ -375,7 +375,7 @@ class ContactWriteEngine(
     private suspend fun pushEntry(
         entry: OutboxEntity,
         account: Account?,
-        createdUids: Map<String, String>?
+        createdUids: Map<String, ListedCopy>?
     ): WriteReport = when (entry.opType) {
         OutboxEntity.OpType.DELETE -> if (entry.protonContactId.startsWith(LOCAL_ID_PREFIX)) {
             pushUnconfirmedDelete(entry, createdUids)
@@ -393,15 +393,24 @@ class ContactWriteEngine(
 
     private fun inGrace(entry: OutboxEntity, now: Long): Boolean = entry.createdAt + GRACE_PERIOD_MS > now
 
-    /** The delete of a create that may have reached Proton: the contact holding its minted UID, if any. */
-    private suspend fun pushUnconfirmedDelete(entry: OutboxEntity, createdUids: Map<String, String>?): WriteReport {
+    /**
+     * The delete of a create that may have reached Proton: the contact holding its minted UID, if
+     * any. The UID says whose create the copy is, not that nobody changed it since, and there is
+     * no base to compare it with. It is deleted only while Proton lists it as never modified
+     * ([ListedCopy.untouched]); one changed there stays, and the next pull brings it to the phone
+     * (ADR-0029, rule 1; review 2026-12-27).
+     */
+    private suspend fun pushUnconfirmedDelete(entry: OutboxEntity, createdUids: Map<String, ListedCopy>?): WriteReport {
         createdUids ?: return handleFailure(entry, IOException("contact list unreadable"))
-        val serverId = entry.createUid?.let { createdUids[it] }
+        val copy = entry.createUid?.let { createdUids[it] }
+        val serverId = copy?.id?.takeIf { copy.untouched }
         return try {
             if (serverId != null) {
                 val response = contactsApi.deleteContacts(BulkDeleteRequest(ids = listOf(serverId)))
                 requireItemAccepted(response, serverId)
                 logger.info { "push: deleted the copy an unconfirmed create left on Proton idTag=${serverId.hashCode()}" }
+            } else if (copy != null) {
+                logger.warn { "push: the copy an unconfirmed create left on Proton changed there; kept idTag=${copy.id.hashCode()}" }
             }
             contactMapDao.deleteByProtonId(entry.protonContactId)
             outboxDao.deleteById(entry.id)
@@ -827,7 +836,7 @@ class ContactWriteEngine(
     private suspend fun pushCreate(
         entry: OutboxEntity,
         account: Account?,
-        createdUids: Map<String, String>?
+        createdUids: Map<String, ListedCopy>?
     ): WriteReport {
         val localId = entry.protonContactId
         val rawContactId = resolveRawContactId(localId, contactMapDao)
@@ -847,7 +856,7 @@ class ContactWriteEngine(
         val attempt = CreateAttempt(entry, rawContactId, conformed.contact, row.photo?.data?.let(PhotoHash::of))
         val pushedHash = EmailSyncHash.compute(row)
         return try {
-            val earlier = minted?.let { createdUids?.get(it) }
+            val earlier = minted?.let { createdUids?.get(it)?.id }
             val created = if (earlier != null) {
                 logger.info { "push: create already on Proton, acknowledged without a request idTag=${earlier.hashCode()}" }
                 Created(ContactDto(id = earlier, uid = uid), sentHere = false)
@@ -969,7 +978,7 @@ class ContactWriteEngine(
     )
 
     /** Proton's `UID → ID` list, read once per run before any POST when a create or its delete carries a minted UID. */
-    private suspend fun createdUids(entries: List<OutboxEntity>): Map<String, String>? =
+    private suspend fun createdUids(entries: List<OutboxEntity>): Map<String, ListedCopy>? =
         if (entries.any { it.createUid != null }) {
             serverIdsByUid()
         } else {
@@ -980,8 +989,10 @@ class ContactWriteEngine(
      * `[A]` a UID minted for one create is found only on the contact that create made, so a
      * match is that create's own earlier, unacknowledged effect. Null when the list is unreadable.
      */
-    private suspend fun serverIdsByUid(): Map<String, String>? = try {
-        ContactsMetadataPager(contactsApi).metadata().toList().associate { it.uid to it.id }
+    private suspend fun serverIdsByUid(): Map<String, ListedCopy>? = try {
+        ContactsMetadataPager(contactsApi).metadata().toList().associate {
+            it.uid to ListedCopy(it.id, untouched = it.createTime != 0L && it.createTime == it.modifyTime)
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
@@ -1108,6 +1119,14 @@ class ContactWriteEngine(
         const val MAX_BACKOFF_MS = 3_600_000L
     }
 }
+
+/**
+ * A contact as Proton lists it: its id, and whether nothing changed it since it was created.
+ * `[A]` Proton lists a new contact with ModifyTime equal to CreateTime and moves ModifyTime on
+ * an edit; observed live 2026-12-27 (`LiveProtonWriteTest.live_create_and_modify_time_probe`).
+ * Where that does not hold, or no CreateTime is listed, the copy counts as changed.
+ */
+private class ListedCopy(val id: String, val untouched: Boolean)
 
 /**
  * A fetch of a contact deleted on Proton. `[A]` HTTP 404; observed live 2026-10-01: HTTP 422

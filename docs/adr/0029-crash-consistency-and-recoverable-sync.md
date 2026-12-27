@@ -81,3 +81,7 @@ fixed where it was found; the rules are unchanged.
   the fields the build reads, so a contact whose one change on Proton was such a card passed as
   unchanged. It now counts as "cannot be compared": the deletion waits for the user, and one the
   user confirmed when asked goes, as for a missing merge base.
+- **Rule 1, for the copy an unacknowledged create left on Proton.** A row deleted before its
+  create was acknowledged had that copy deleted by its minted UID, with nothing to show whether
+  another client had changed it. It is deleted only while Proton lists it as never modified;
+  otherwise it stays and the pull brings it to the phone (ADR-0017, 2026-12-27).

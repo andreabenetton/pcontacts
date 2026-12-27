@@ -41,7 +41,10 @@ internal class FakeProtonServer(private val faults: Faults, private val rng: Ran
     /** `[U]` paging stability (opt-in): a page that silently leaves one contact out. */
     var omitFromListing = false
 
-    class Stored(val id: String, val uid: String, var cards: List<ContactCardDto>, var modifyTime: Long)
+    /** As Proton lists it: [modifyTime] equals [createTime] until an edit moves it (live 2026-12-27). */
+    class Stored(val id: String, val uid: String, var cards: List<ContactCardDto>, var modifyTime: Long) {
+        val createTime: Long = modifyTime
+    }
 
     val contacts = LinkedHashMap<String, Stored>()
 
@@ -65,7 +68,9 @@ internal class FakeProtonServer(private val faults: Faults, private val rng: Ran
             }
             ContactsPageResponse(
                 code = SUCCESS,
-                contacts = slice.map { ContactMetadataDto(id = it.id, uid = it.uid, modifyTime = it.modifyTime) },
+                contacts = slice.map {
+                    ContactMetadataDto(id = it.id, uid = it.uid, createTime = it.createTime, modifyTime = it.modifyTime)
+                },
                 total = all.size
             )
         }

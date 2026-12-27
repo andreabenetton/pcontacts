@@ -5,7 +5,7 @@
 
 # ADR-0017: Bidirectional sync — scope and policies
 
-- **Status:** Accepted (amended 2026-09-22 three times, 2026-10-01, 2026-10-07, 2026-10-14 twice, 2026-10-15 three times, 2026-11-17, 2026-11-18 four times, 2026-12-24 six times — see *Amendments* at the end)
+- **Status:** Accepted (amended 2026-09-22 three times, 2026-10-01, 2026-10-07, 2026-10-14 twice, 2026-10-15 three times, 2026-11-17, 2026-11-18 four times, 2026-12-24 six times, 2026-12-27 — see *Amendments* at the end)
 - **Date:** 2026-05-24
 - **Deciders:** project owner
 - **Related:** ADR-0006 (MVP read-only), ADR-0007 (client-side decrypt), ADR-0008 (Room mapping), ADR-0009 (secrets storage), ADR-0010 (ContactsContract write strategy), ADR-0014 (modulus pinning), ADR-0018 (at-rest protection of the merge base)
@@ -964,3 +964,25 @@ rule 6). None is in use today; a fifth type can only come from a newer Proton.
 `[U]` Whether Proton keeps a card that an update leaves out is not known; sending the unknown card
 back as received was rejected for the same reason: what it means next to rewritten cards is not
 known either.
+
+## Amendment (2026-12-27): deletions a review of the released 2.8.0 found unguarded
+
+A review of 2.8.0 as released found deletions that reached Proton on less evidence than the rules
+above ask for (ADR-0029, amendment of the same date).
+
+**A contact with a card type this build does not know.** The sixth amendment of 2026-12-24 let a
+deletion of such a contact go "as before". The check before a deletion compares the fields this
+build reads, so a contact whose one change on Proton was the unknown card passed as unchanged.
+It now counts as a copy that cannot be compared (fifth amendment of 2026-12-24): the deletion
+waits for the user, and one the user confirmed when asked goes.
+
+**The copy an unacknowledged create left on Proton.** A create whose acknowledgement was lost is
+recognised by its minted UID, and a row deleted before the next run had that copy deleted at once
+(2026-10-15). The UID says whose create the copy is, not that no other client changed it since,
+and there is no merge base to compare it with. The copy is now deleted only while Proton lists it
+with ModifyTime equal to CreateTime. `[A]` Proton lists a new contact with both times equal and
+moves ModifyTime on an edit; observed live 2026-12-27
+(`LiveProtonWriteTest.live_create_and_modify_time_probe`). A copy listed otherwise, or without a
+CreateTime, stays: the phone's leftovers go, and the next pull brings the contact to the phone as
+any contact made elsewhere. `[U]` whether a change of group membership alone moves ModifyTime.
+The times are in seconds, so an edit made in the second of the create would not show.
