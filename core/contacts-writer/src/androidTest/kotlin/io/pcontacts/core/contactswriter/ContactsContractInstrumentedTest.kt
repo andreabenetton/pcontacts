@@ -637,6 +637,29 @@ class ContactsContractInstrumentedTest {
         assertEquals(0, TombstoneRestorer(testProvider).restore(testAccount, "proton-tomb"))
     }
 
+    @Test
+    fun tombstone_restorer_restores_the_mapped_row_that_has_no_source_id_yet() {
+        // A create recorded as far as the mapping, then deleted: the row never got its source id.
+        val row = ContactRow(sourceId = "proton-tomb2", displayName = "Tomb Two", emails = listOf("t2@proton.me"))
+        BatchApplier(testProvider).apply(testAccount, listOf(RawContactOpIntent.CreateContact(row)))
+        val rawId = findRawContactBySourceId("proton-tomb2")!!
+        val rowUri = SyncAdapterUri.decorate(
+            android.content.ContentUris.withAppendedId(RawContacts.CONTENT_URI, rawId),
+            testAccount.name,
+            testAccount.type
+        )
+        testProvider.update(rowUri, android.content.ContentValues().apply { putNull(RawContacts.SOURCE_ID) }, null, null)
+        testProvider.delete(android.content.ContentUris.withAppendedId(RawContacts.CONTENT_URI, rawId), null, null)
+        assertEquals(1, rawContactFlag(rawId, RawContacts.DELETED))
+
+        assertEquals("not found by its source id alone", 0, TombstoneRestorer(testProvider).restore(testAccount, "proton-tomb2"))
+        val restored = TombstoneRestorer(testProvider).restore(testAccount, "proton-tomb2", mappedRawContactId = rawId)
+
+        assertEquals(1, restored)
+        assertEquals(0, rawContactFlag(rawId, RawContacts.DELETED))
+        assertEquals("the row has its source id from now on", rawId, findRawContactBySourceId("proton-tomb2"))
+    }
+
     private fun rawContactFlag(rawContactId: Long, column: String): Int =
         testProvider.query(
             RawContacts.CONTENT_URI.buildUpon()
