@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   box was ticked on the sign-in screen, captures stayed blocked until the
   menu closed: the menu is a window of its own and kept the protection it
   opened with. It now follows the tick at once.
+- **A revoked session or a refused app version is noticed in two more
+  places.** While a sync loaded the account's address keys, and while it
+  renewed its session token, either answer was taken for an ordinary
+  failure and the sync went on. It now ends at once and asks for the
+  sign-in or the update, as the rest of the sync does since 2.8.0.
 
 ## [2.8.0] - 2026-12-24
 

@@ -5,7 +5,7 @@
 
 # ADR-0029: Crash consistency — unknown state never authorises a destructive step
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-27 — see *Amendment* at the end)
 - **Date:** 2026-12-24
 - **Deciders:** project owner
 - **Related:** ADR-0017 (sync policies), ADR-0018 (merge base), ADR-0022 (the provider is authoritative), ADR-0004 (account removal)
@@ -65,3 +65,14 @@ Tests stop a run between its persistent writes, start a new run on what is left,
 nothing is deleted or overwritten that an uninterrupted run would have asked about
 (`ContactWriteEngineTest`, the convergence fuzz test). A deletion or overwrite found to have gone
 out on missing evidence forces a revisit.
+
+## Amendment (2026-12-27): what a review of the released 2.8.0 found
+
+A second review, of 2.8.0 as released, found steps the rules above did not yet reach. Each is
+fixed where it was found; the rules are unchanged.
+
+- **Rule 5, in two more places.** Loading the account's addresses turned every failure into "no
+  address keys", and the token refresh turned a refused client version into "refresh failed",
+  which left the caller with the 401 that had started the refresh. Both now pass a failure of
+  the whole run up (`ContactDecryptBootstrap.fetchAddressesOrEmpty`, `TokenRefresher`). An
+  ordinary failure of the address service still leaves the address keys out, as before.

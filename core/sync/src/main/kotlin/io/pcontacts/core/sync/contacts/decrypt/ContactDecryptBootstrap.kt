@@ -21,6 +21,7 @@ import io.pcontacts.core.proton.api.users.UserKeyDto
 import io.pcontacts.core.protoncontacts.ContactDecrypter
 import io.pcontacts.core.protoncontacts.ContactProcessor
 import io.pcontacts.core.storage.SecretStore
+import io.pcontacts.core.sync.contacts.endsTheRun
 import kotlinx.coroutines.CancellationException
 
 class DecryptUnavailableException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -216,7 +217,13 @@ object ContactDecryptBootstrap {
         }
     }
 
-    private suspend fun fetchAddressesOrEmpty(
+    /**
+     * The account's addresses, or none when the address service fails: the user keys alone still
+     * read most cards. A failure of the whole run is not such a failure and goes up (ADR-0029,
+     * rule 5): a revoked session or a refused client version used to look like an account with
+     * no address keys, and the run went on with keys missing (review 2026-12-27).
+     */
+    internal suspend fun fetchAddressesOrEmpty(
         addressesApi: ProtonAddressesApi,
         logger: Logger
     ) = try {
@@ -224,6 +231,7 @@ object ContactDecryptBootstrap {
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
+        if (t.endsTheRun()) throw t
         logger.warn(t) { "address fetch failed: ${t.javaClass.simpleName}" }
         emptyList()
     }
