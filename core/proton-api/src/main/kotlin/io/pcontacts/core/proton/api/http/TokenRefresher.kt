@@ -66,6 +66,12 @@ class TokenRefresher(
             // refresh-failed silent retry that would loop or trigger logout.
             logger.warn { "auth/refresh returned 9001 — human verification required" }
             throw e
+        } catch (e: AppVersionRejectedException) {
+            // Proton refuses this client version: every later request ends the same way. Returned
+            // as "refresh failed", it left the caller with the 401 that started the refresh, and
+            // the update was never asked for (review 2026-12-27).
+            logger.warn { "auth/refresh refused the client version (Code ${e.protonCode})" }
+            throw e
         } catch (e: HttpException) {
             // [V] WebClients refreshHandlers.ts: 400/401/422 rule the session invalid (revoked on
             // the web, password or password mode changed); 409/429/5xx mean retry later.

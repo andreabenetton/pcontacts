@@ -149,6 +149,29 @@ class TokenRefresherTest {
         assertEquals("stale", session.accessToken())
     }
 
+    @Test fun a_refresh_refused_for_the_client_version_propagates_as_that_refusal() {
+        val session = InMemorySession(uid = "uid-1", accessToken = "stale")
+        val rejectingApi = object : NoOpAuthApi() {
+            override suspend fun refresh(request: RefreshRequest): RefreshResponse =
+                throw AppVersionRejectedException(protonCode = 5003)
+        }
+        val refresher = TokenRefresher(
+            refreshOnlyAuthApi = rejectingApi,
+            mutableSession = session,
+            getRefreshToken = { "stored-refresh" },
+            onTokensRefreshed = { _, _ -> error("must not persist") }
+        )
+
+        val thrown = runCatching {
+            refresher.refreshIfStillStale(tokenObservedDuring401 = "stale")
+        }.exceptionOrNull()
+
+        // Returned as "refresh failed", the caller was left with the 401 that started the
+        // refresh and the run went on as if one request had failed (review 2026-12-27).
+        assertTrue("expected AppVersionRejectedException, was $thrown", thrown is AppVersionRejectedException)
+        assertEquals("stale", session.accessToken())
+    }
+
     @Test fun concurrent_callers_observing_the_same_stale_token_fire_exactly_one_refresh() {
         val session = InMemorySession(uid = "uid-1", accessToken = "stale")
         // A refresh API that counts invocations AND blocks until released so
