@@ -15,6 +15,7 @@ import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
+import android.os.RemoteException
 import android.provider.ContactsContract
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -22,11 +23,14 @@ import androidx.core.net.toUri
 import io.pcontacts.app.account.LogoutHelper
 import io.pcontacts.app.account.PROTON_ACCOUNT_TYPE
 import io.pcontacts.app.advisories.AdvisoryBootstrap
+import io.pcontacts.app.logging.AndroidLogcatSink
 import io.pcontacts.app.sync.SyncErrorCodes
 import io.pcontacts.app.sync.SyncRequests
 import io.pcontacts.app.sync.SyncRunningMonitor
 import io.pcontacts.app.sync.SyncScheduler
 import io.pcontacts.app.sync.hasNetwork
+import io.pcontacts.core.logging.Logger
+import io.pcontacts.core.logging.RedactingLogger
 import io.pcontacts.core.protoncontacts.ProtonAdjustment
 import io.pcontacts.core.storage.SharedPreferencesUserPreferences
 import io.pcontacts.core.storage.db.DatabaseFactory
@@ -77,6 +81,7 @@ class SettingsHost(
     private val logoutHelper by lazy { LogoutHelper(context) }
     private val userPrefs by lazy { SharedPreferencesUserPreferences(context) }
     private val db by lazy { DatabaseFactory.create(context) }
+    private val logger by lazy { RedactingLogger(tag = "Settings", sink = AndroidLogcatSink()) }
 
     val viewModel: SettingsViewModel by lazy {
         SettingsViewModel(
@@ -93,7 +98,11 @@ class SettingsHost(
             queryConflicts = ::queryConflicts,
             queryQuarantinedChanges = ::queryQuarantinedChanges,
             retryQuarantinedChange = { SyncBootstrap.retryQuarantinedChange(context, it) },
-            discardQuarantinedChange = { SyncBootstrap.discardQuarantinedChange(context, it, currentAccount()) },
+            discardQuarantinedChange = { id ->
+                unlessContactsAreUnreachable(logger, "discard") {
+                    SyncBootstrap.discardQuarantinedChange(context, id, currentAccount())
+                }
+            },
             queryAdjustedContacts = ::queryAdjustedContacts,
             dismissAdjustment = { item ->
                 val adjustment = ProtonAdjustment.valueOf(item.kind.name)
@@ -345,17 +354,21 @@ class SettingsHost(
     /** Undoes a local deletion (ADR-0022): the row comes back, and a sync settles the rest. */
     private suspend fun cancelPendingDelete(protonContactId: String) {
         val account = currentAccount() ?: return
-        SyncBootstrap.cancelPendingDelete(activity, account, protonContactId)
+        unlessContactsAreUnreachable(logger, "keep") {
+            SyncBootstrap.cancelPendingDelete(activity, account, protonContactId)
+        }
         performSyncNow()
     }
 
     private suspend fun resolveConflict(protonContactId: String, resolution: ConflictResolution) {
-        SyncBootstrap.resolveConflict(
-            activity,
-            protonContactId,
-            useLocal = resolution == ConflictResolution.USE_LOCAL,
-            account = currentAccount()
-        )
+        unlessContactsAreUnreachable(logger, "conflict answer") {
+            SyncBootstrap.resolveConflict(
+                activity,
+                protonContactId,
+                useLocal = resolution == ConflictResolution.USE_LOCAL,
+                account = currentAccount()
+            )
+        }
     }
 
     /**
@@ -407,3 +420,20 @@ internal fun ContentResolver.displayNamesOfRawContacts(rawIds: List<Long>): Map<
 }
 
 private const val RAW_IDS_PER_QUERY = 900
+
+/**
+ * Runs a "keep", a "discard" or a conflict answer that brings a deleted row back before it is
+ * recorded (ADR-0029, amended 2026-12-27). When the contacts cannot be reached (no provider, no
+ * account, no permission) nothing was recorded: the entry stays in its list, to be answered
+ * again, and the reason goes to the log. Recorded all the same, the answer left a tombstone
+ * that the next sync queued as a deletion of the contact the user had kept.
+ */
+internal suspend fun unlessContactsAreUnreachable(logger: Logger, what: String, action: suspend () -> Unit) {
+    try {
+        action()
+    } catch (e: RemoteException) {
+        logger.warn(e) { "$what: the contacts could not be reached; nothing was changed" }
+    } catch (e: SecurityException) {
+        logger.warn(e) { "$what: no access to the contacts; nothing was changed" }
+    }
+}
